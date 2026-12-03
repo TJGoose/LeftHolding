@@ -1,0 +1,63 @@
+# Left Holding
+
+A 3D card game for 2–6 players, based on the classic shedding game known as Shithead / Palace.
+Built with Godot 4 (.NET) and C#.
+
+Current state: **greybox**. The full rules engine works and is tested. The 3D table is playable
+against bots, with every model replaced by a labelled grey placeholder (see `docs/asset-manifest.md`).
+
+## Setup
+
+1. Install **Godot 4.7 .NET edition** (the ".NET" download, not the standard one).
+2. Install the **.NET 8 SDK** or newer.
+3. Install **Git LFS** (`git lfs install`). Images, models and audio are stored in LFS.
+4. Open `LeftHolding.sln` in Rider.
+5. In Godot: *Project Manager → Import →* pick `project.godot`.
+   - *Editor → Editor Settings → Dotnet → Editor → External Editor:* JetBrains Rider.
+6. Press **Build** in Godot (hammer icon, top right), then **Run** (F5).
+
+If your Godot version isn't 4.7.1, change the `Sdk="Godot.NET.Sdk/4.7.1"` line in
+`LeftHolding.csproj` to match it.
+
+## Running the tests
+
+```
+dotnet test tests/LeftHolding.Core.Tests
+```
+
+Or use Rider's unit test runner. The tests don't need Godot.
+
+## Layout
+
+```
+LeftHolding.sln
+LeftHolding.csproj            Godot game project (presentation only)
+project.godot
+scenes/Main.tscn              Entry scene; everything else is built in code for now
+scripts/                      Godot C#: GameDirector, CardView, TableLayout, HUD, placeholders
+src/LeftHolding.Core/         Rules engine: pure C#, no Godot references
+tests/LeftHolding.Core.Tests/ xUnit tests incl. bot-vs-bot soak tests
+assets/                       Your models/textures/audio go here (Git LFS)
+docs/asset-manifest.md        Every asset the game needs, with sizes and pivots
+```
+
+## Architecture in one paragraph
+
+`LeftHolding.Core` holds the whole game. A `GameEngine` takes **actions** (`PlayCards`,
+`PickUpPile`, `PlayFaceDown`, `ChooseFaceUp`), validates them, updates `GameState`, and returns
+**events** (`CardsPlayed`, `PileBurned`, …). Bots and the UI only ever see a `PlayerView`, so hidden
+cards stay hidden. That's also the shape multiplayer will need. The Godot side (`GameDirector`) asks
+bots or the player for actions, feeds them to the engine, and animates the result. Rules are
+tunable through `RuleSet` (deck size per player count, burn behaviour, 2-player Reverse, etc.).
+
+## Rules as implemented
+
+- Number cards 1–10 (no suits) plus four power cards, all playable on anything:
+  **Reset** (pile value back to 0), **See-through** (transparent, value stays what's underneath),
+  **Reverse** (flips direction, transparent; with 2 players: play again), **Burn** (clears the pile, go again).
+- Play a card equal to or higher than the pile, or pick up the pile. Several cards of the same value
+  can be played together. Four of the same value in a row burns the pile.
+- Hands refill to 3 while the draw pile lasts. Then play your face-up cards, then flip face-down
+  cards blind. A failed flip picks up the pile plus that card.
+- The last player holding cards loses.
+- Deck scales with players: 52 cards for 2–3 players, 66 for 4, 76 for 5, 80 for 6.

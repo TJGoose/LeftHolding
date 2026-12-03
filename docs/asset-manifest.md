@@ -1,0 +1,83 @@
+# Asset Manifest
+
+Every visual and audio asset the game needs. **All shipped assets are hand-made** (no generative AI),
+so the Steam store page needs no AI-content disclosure. Code was written with AI assistance, which
+Steam's January 2026 rules don't require disclosing.
+
+## How placeholders work
+
+3D assets are declared in `scripts/AssetManifest.cs`. At runtime, `Placeholder.Spawn()` checks
+whether the file at **Path** exists:
+
+- **Missing** → a grey block of **Placeholder size**, labelled with the ID and description.
+- **Present** → your model is loaded instead. No code changes needed.
+
+Units are metres. Godot is Y-up. Export from Blender as glTF binary (`.glb`) with **+Y Up** ticked
+(the default). In this project, character and prop **fronts face +Z** (glTF/Godot "model front").
+
+Status key: ⬜ placeholder · 🟨 in progress · ✅ final
+
+## Environment
+
+| ID | Path | Placeholder size (W×H×D) | Notes | Status |
+|---|---|---|---|---|
+| ENV-ROOM | `assets/environment/room.glb` | 8 × 0.02 × 8 | Floor/walls. Origin at floor centre, under the table. | ⬜ |
+| ENV-TABLE | `assets/environment/table.glb` | Ø1.9, 0.75 high (cylinder) | Round table. **Playing surface must be at y = 0.75**, radius ≥ 0.95. Origin at floor centre. Card layout code assumes these numbers (`TableLayout.TableTop`). | ⬜ |
+| ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | Hangs over table centre. Origin at bottom of shade; placed at y = 1.9. The light itself is an OmniLight3D in `Main.cs`. | ⬜ |
+| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | One per seat at 1.35 m from centre. Origin at floor centre, front +Z. | ⬜ |
+
+## Characters
+
+| ID | Path | Placeholder size | Notes | Status |
+|---|---|---|---|---|
+| CHAR-OPPONENT | `assets/characters/opponent.glb` | 0.5 × 1.25 × 0.4 | Seated opponent, placed 1.2 m from centre (2–5 of them). Origin at floor between feet, front +Z toward table. Needs a Skeleton3D + AnimationPlayer. | ⬜ |
+
+Animations needed for CHAR-OPPONENT (names matter, code will call them):
+
+| Animation | When |
+|---|---|
+| `idle` | Default loop |
+| `think` | Bot's turn, before acting |
+| `play_card` | Plays from hand onto pile |
+| `flip_card` | Blind face-down flip |
+| `pick_up` | Takes the pile |
+| `burn_react` | Pile burned |
+| `win` | Gets out |
+| `lose` | Left holding the cards |
+
+Hand attachment: add a `BoneAttachment3D` (or a named bone) called `hand_r` so held cards can parent to it later.
+
+Later: variants (`opponent_a.glb`, `opponent_b.glb` …) so seats look different, and first-person hands for the local player (`CHAR-HANDS`).
+
+## Cards
+
+Cards are currently grey slabs with the value printed on them (`scripts/CardView.cs`).
+Physical size: **63 × 88 mm** (standard poker), 2 mm thick placeholder.
+
+| ID | Path | Notes | Status |
+|---|---|---|---|
+| CARD-FACE-1 … CARD-FACE-10 | `assets/cards/face_01.png` … `face_10.png` | Number faces. No suits. Suggested 630 × 880 px. | ⬜ |
+| CARD-FACE-RESET | `assets/cards/face_reset.png` | Power card | ⬜ |
+| CARD-FACE-SEETHROUGH | `assets/cards/face_seethrough.png` | Power card | ⬜ |
+| CARD-FACE-REVERSE | `assets/cards/face_reverse.png` | Power card | ⬜ |
+| CARD-FACE-BURN | `assets/cards/face_burn.png` | Power card | ⬜ |
+| CARD-BACK | `assets/cards/back.png` | Shared back | ⬜ |
+| CARD-MESH (optional) | `assets/cards/card.glb` | Rounded-corner card mesh, if wanted. UVs: top face = face texture, bottom = back. | ⬜ |
+
+(Card textures aren't wired up yet; `CardView` will load these paths in the art-pass milestone.)
+
+## Audio (later)
+
+| ID | Notes |
+|---|---|
+| SFX-CARD-PLAY | Card slap on table |
+| SFX-CARD-DRAW | Card slide |
+| SFX-SHUFFLE | Shuffle/deal |
+| SFX-PICKUP | Scooping up the pile |
+| SFX-BURN | Burn |
+| SFX-REVERSE | Reverse |
+| MUS-AMBIENT | Background loop |
+
+## UI (later)
+
+Menu, HUD, fonts. The current HUD (`scripts/Hud.cs`) is a debug overlay.

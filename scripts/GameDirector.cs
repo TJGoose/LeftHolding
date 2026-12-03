@@ -1,0 +1,391 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using LeftHolding.Core;
+using LeftHolding.Core.Bots;
+
+namespace LeftHolding.Game;
+
+/// <summary>
+/// Glue between the rules engine and the 3D table. Owns the engine, asks bots or the local
+/// player for actions, applies them, logs the events and moves the cards.
+///
+/// Greybox simplification: after each action the table is re-laid out from the current state
+/// in one tween. A proper per-event EventPlayer (card-by-card animation, character reactions)
+/// replaces <see cref="Relayout"/> in a later milestone.
+/// </summary>
+public partial class GameDirector : Node3D
+{
+    public const int LocalSeat = 0;
+    private const double BotThinkSeconds = 0.7;
+    private const double MoveSeconds = 0.35;
+
+    private readonly Dictionary<int, CardView> _cards = new();
+    private readonly List<Node3D> _seatProps = new();
+    private readonly HashSet<int> _selected = new();
+
+    private GameEngine? _engine;
+    private IBot[] _bots = Array.Empty<IBot>();
+    private TableLayout _layout = new(3);
+    private int _generation;
+    private bool _waitingForLocal;
+    private Vector2? _pendingClick;
+
+    /// <summary>Set by <see cref="Main"/> before this node enters the tree.</summary>
+    public SeatedCamera Camera { get; set; } = null!;
+
+    /// <summary>Set by <see cref="Main"/> before this node enters the tree.</summary>
+    public Hud Hud { get; set; } = null!;
+
+    public override void _Ready()
+    {
+        Hud.PlayPressed += OnPlayPressed;
+        Hud.PickUpPressed += OnPickUpPressed;
+        Hud.ConfirmPressed += OnConfirmPressed;
+        Hud.NewGamePressed += players => NewGame(players, NewSeed());
+    }
+
+    public static int NewSeed() => (int)(Time.GetTicksUsec() % (ulong)int.MaxValue);
+
+    public void NewGame(int players, int seed)
+    {
+        _generation++;
+        foreach (var card in _cards.Values)
+            card.QueueFree();
+        _cards.Clear();
+        foreach (var prop in _seatProps)
+            prop.QueueFree();
+        _seatProps.Clear();
+        _selected.Clear();
+        _waitingForLocal = false;
+
+        _layout = new TableLayout(players);
+        _engine = GameEngine.Start(players, seed, RuleSet.Default, out var events);
+        _bots = Enumerable.Range(0, players).Select(i => (IBot)new SimpleBot(unchecked(seed + i))).ToArray();
+
+        SpawnSeats(players);
+        foreach (var card in _engine.State.AllCards())
+        {
+            var view = CardView.Create(card);
+            AddChild(view);
+            _cards[card.Id] = view;
+        }
+
+        Hud.ClearLog();
+        Hud.ClearError();
+        Hud.Log($"Seed {seed}");
+        LogEvents(events);
+        Relayout(0);
+        _ = RunLoop(_generation);
+    }
+
+    // ---- turn loop ---------------------------------------------------------------------------
+
+    private async Task RunLoop(int generation)
+    {
+        while (generation == _generation && _engine is { } engine)
+        {
+            var state = engine.State;
+
+            if (state.Phase == Phase.Finished)
+            {
+                UpdateHud();
+                return;
+            }
+
+            if (state.Phase == Phase.ChoosingFaceUp)
+            {
+                foreach (var player in state.Players)
+                {
+                    if (player.Seat != LocalSeat && !player.HasChosenFaceUp)
+                        Submit(_bots[player.Seat].ChooseAction(engine.ViewFor(player.Seat)));
+                }
+
+                if (!state.Players[LocalSeat].HasChosenFaceUp)
+                {
+                    WaitForLocal();
+                    return;
+                }
+
+                continue;
+            }
+
+            if (state.CurrentSeat == LocalSeat)
+            {
+                WaitForLocal();
+                return;
+            }
+
+            UpdateHud();
+            await Wait(BotThinkSeconds);
+            if (generation != _generation)
+                return;
+
+            int seat = state.CurrentSeat;
+            Submit(_bots[seat].ChooseAction(engine.ViewFor(seat)));
+            await Wait(MoveSeconds);
+        }
+    }
+
+    private async Task Wait(double seconds) =>
+        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+
+    private bool Submit(GameAction action)
+    {
+        if (_engine is null)
+            return false;
+
+        var error = _engine.Validate(action);
+        if (error is not null)
+        {
+            Hud.ShowError(error);
+            return false;
+        }
+
+        Hud.ClearError();
+        LogEvents(_engine.Apply(action));
+        Relayout(MoveSeconds);
+        return true;
+    }
+
+    private void WaitForLocal()
+    {
+        _waitingForLocal = true;
+        UpdateHud();
+        Relayout(0.15);
+    }
+
+    private void ResumeAfterLocalAction()
+    {
+        _selected.Clear();
+        _waitingForLocal = false;
+        Relayout(MoveSeconds);
+        _ = RunLoop(_generation);
+    }
+
+    // ---- local player input ------------------------------------------------------------------
+
+    private void OnPlayPressed()
+    {
+        if (_waitingForLocal && _selected.Count > 0 && Submit(new PlayCards(LocalSeat, _selected.ToArray())))
+            ResumeAfterLocalAction();
+    }
+
+    private void OnPickUpPressed()
+    {
+        if (_waitingForLocal && Submit(new PickUpPile(LocalSeat)))
+            ResumeAfterLocalAction();
+    }
+
+    private void OnConfirmPressed()
+    {
+        if (_waitingForLocal && Submit(new ChooseFaceUp(LocalSeat, _selected.ToArray())))
+            ResumeAfterLocalAction();
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+            _pendingClick = click.Position;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        // Ray casts must run during the physics step.
+        if (_pendingClick is not { } position)
+            return;
+        _pendingClick = null;
+
+        var from = Camera.ProjectRayOrigin(position);
+        var to = from + Camera.ProjectRayNormal(position) * 20f;
+        var query = PhysicsRayQueryParameters3D.Create(from, to);
+        query.CollideWithAreas = true;
+        query.CollideWithBodies = false;
+
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Area3D area && area.GetParent() is CardView view)
+            OnCardClicked(view.CardId);
+    }
+
+    private void OnCardClicked(int cardId)
+    {
+        if (!_waitingForLocal || _engine is null)
+            return;
+
+        var me = _engine.State.Players[LocalSeat];
+
+        if (_engine.State.Phase == Phase.ChoosingFaceUp)
+        {
+            if (me.Hand.Any(c => c.Id == cardId))
+                ToggleSelected(cardId);
+            return;
+        }
+
+        var source = me.ActiveSource;
+        if (source == CardSource.FaceDown)
+        {
+            int index = IndexOf(me.FaceDown, cardId);
+            if (index >= 0 && Submit(new PlayFaceDown(LocalSeat, index)))
+                ResumeAfterLocalAction();
+            return;
+        }
+
+        var cards = source == CardSource.Hand ? me.Hand : me.FaceUp;
+        var card = cards.FirstOrDefault(c => c.Id == cardId);
+        if (card is null)
+            return;
+
+        // Selecting a different face starts a new selection.
+        if (_selected.Count > 0)
+        {
+            var first = cards.FirstOrDefault(c => _selected.Contains(c.Id));
+            if (first is null || !first.SameFaceAs(card))
+                _selected.Clear();
+        }
+
+        ToggleSelected(cardId);
+    }
+
+    private void ToggleSelected(int cardId)
+    {
+        if (!_selected.Remove(cardId))
+            _selected.Add(cardId);
+        UpdateHud();
+        Relayout(0.12);
+    }
+
+    // ---- presentation ------------------------------------------------------------------------
+
+    private void SpawnSeats(int players)
+    {
+        for (int seat = 0; seat < players; seat++)
+        {
+            var chair = Placeholder.Spawn(AssetManifest.Chair, seat == LocalSeat ? "your seat" : $"seat {seat}");
+            AddChild(chair);
+            chair.GlobalTransform = _layout.SeatProp(seat, 1.35f);
+            _seatProps.Add(chair);
+
+            if (seat == LocalSeat)
+                continue;
+
+            var opponent = Placeholder.Spawn(AssetManifest.Opponent, $"seat {seat}");
+            AddChild(opponent);
+            opponent.GlobalTransform = _layout.SeatProp(seat, 1.2f);
+            _seatProps.Add(opponent);
+        }
+    }
+
+    /// <summary>Moves every card to where the current state says it should be.</summary>
+    private void Relayout(double seconds)
+    {
+        if (_engine is null)
+            return;
+
+        var state = _engine.State;
+        var me = state.Players[LocalSeat];
+        bool myTurn = _waitingForLocal && state.Phase == Phase.Playing && state.CurrentSeat == LocalSeat;
+        var activeSource = me.ActiveSource;
+
+        void Place(Card card, Transform3D target, bool revealed, CardSource? zone = null)
+        {
+            var view = _cards[card.Id];
+            bool playable = myTurn && zone is not null && zone == activeSource && zone != CardSource.FaceDown &&
+                            PlayRules.CanPlayOn(card, state.PileValue);
+            view.SetState(revealed, _selected.Contains(card.Id), playable);
+            view.MoveTo(target, seconds);
+        }
+
+        for (int i = 0; i < state.DrawPile.Count; i++)
+            Place(state.DrawPile[i], _layout.DrawPile(i), revealed: false);
+        for (int i = 0; i < state.PlayPile.Count; i++)
+            Place(state.PlayPile[i], _layout.PlayPile(i, state.PlayPile[i].Id), revealed: true);
+        for (int i = 0; i < state.BurnPile.Count; i++)
+            Place(state.BurnPile[i], _layout.BurnPile(i), revealed: false);
+
+        foreach (var player in state.Players)
+        {
+            int seat = player.Seat;
+            bool local = seat == LocalSeat;
+
+            for (int i = 0; i < player.FaceDown.Count; i++)
+                Place(player.FaceDown[i], _layout.FaceDown(seat, i), revealed: false, local ? CardSource.FaceDown : null);
+            for (int i = 0; i < player.FaceUp.Count; i++)
+                Place(player.FaceUp[i], _layout.FaceUp(seat, i), revealed: true, local ? CardSource.FaceUp : null);
+
+            var hand = local ? player.Hand.OrderBy(SortKey).ToList() : player.Hand.ToList();
+            for (int i = 0; i < hand.Count; i++)
+            {
+                var target = local
+                    ? _layout.LocalHand(seat, i, hand.Count, _selected.Contains(hand[i].Id))
+                    : _layout.OpponentHand(seat, i, hand.Count);
+                Place(hand[i], target, revealed: local, local ? CardSource.Hand : null);
+            }
+        }
+    }
+
+    private static int SortKey(Card card) => card.Rank ?? 100 + (int)card.Power!.Value;
+
+    private void UpdateHud()
+    {
+        if (_engine is null)
+            return;
+
+        var state = _engine.State;
+        var me = state.Players[LocalSeat];
+
+        string turn = state.Phase switch
+        {
+            Phase.ChoosingFaceUp => "Setup",
+            Phase.Finished => "Game over",
+            _ => state.CurrentSeat == LocalSeat ? "YOUR TURN" : $"Seat {state.CurrentSeat} is thinking...",
+        };
+        string beat = state.PileValue == 0 ? "anything" : state.PileValue.ToString();
+        Hud.SetStatus($"{turn}    Beat: {beat}    Draw pile: {state.DrawPile.Count}    Burned: {state.BurnPile.Count}    Direction: {(state.Direction > 0 ? "+1" : "-1")}");
+
+        string hint = state.Phase switch
+        {
+            Phase.ChoosingFaceUp when !me.HasChosenFaceUp =>
+                $"Choose {_engine.Rules.FaceUpCount} cards from your hand to place face-up, then Confirm.",
+            Phase.Finished => state.Loser == LocalSeat
+                ? "You were left holding the cards. Press New game to try again."
+                : "You got out! Press New game to play again.",
+            Phase.Playing when _waitingForLocal && me.ActiveSource == CardSource.FaceDown =>
+                "Click one of your face-down cards to flip it.",
+            Phase.Playing when _waitingForLocal =>
+                "Select cards of the same value (green = playable), then Play. Or pick up the pile.",
+            _ => "",
+        };
+        Hud.SetHint(hint);
+
+        bool choosing = _waitingForLocal && state.Phase == Phase.ChoosingFaceUp;
+        bool playing = _waitingForLocal && state.Phase == Phase.Playing && state.CurrentSeat == LocalSeat;
+        Hud.SetButtons(
+            play: playing && _selected.Count > 0,
+            pickUp: playing && _engine.Validate(new PickUpPile(LocalSeat)) is null,
+            confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
+            showConfirm: state.Phase == Phase.ChoosingFaceUp);
+    }
+
+    private void LogEvents(IEnumerable<GameEvent> events)
+    {
+        foreach (var e in events)
+        {
+            var line = EventText.Describe(e.RedactFor(LocalSeat), LocalSeat);
+            if (line is not null)
+                Hud.Log(line);
+        }
+    }
+
+    private static int IndexOf(IReadOnlyList<Card> cards, int cardId)
+    {
+        for (int i = 0; i < cards.Count; i++)
+        {
+            if (cards[i].Id == cardId)
+                return i;
+        }
+
+        return -1;
+    }
+}
