@@ -49,6 +49,8 @@ public partial class GameTable : Node3D
         var lamp = Placeholder.Spawn(AssetManifest.Lamp);
         lamp.Position = new Vector3(0f, 1.9f, 0f);
         AddChild(lamp);
+        // The lamp hangs between the overhead camera and the table, so hide it from that view.
+        SetRenderLayers(lamp, SeatedCamera.OverheadHiddenLayer);
 
         var camera = new SeatedCamera();
         AddChild(camera);
@@ -83,6 +85,16 @@ public partial class GameTable : Node3D
         GetViewport().SetInputAsHandled();
         GetTree().Paused = true;
         _quitDialog.PopupCentered();
+    }
+
+    /// <summary>Puts every visible mesh/label under <paramref name="node"/> on the given render layers.</summary>
+    private static void SetRenderLayers(Node node, uint layers)
+    {
+        if (node is VisualInstance3D visual)
+            visual.Layers = layers;
+
+        foreach (var child in node.GetChildren())
+            SetRenderLayers(child, layers);
     }
 
     public override void _ExitTree()

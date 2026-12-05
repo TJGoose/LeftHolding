@@ -11,12 +11,21 @@ public static class InputActions
     /// <summary>Raise / lower the local player's hand. Default: Space.</summary>
     public const string ToggleHand = "toggle_hand";
 
+    /// <summary>Switch between the seated and overhead views. Default: Tab.</summary>
+    public const string ToggleOverhead = "toggle_overhead";
+
     public static void Register()
     {
-        if (InputMap.HasAction(ToggleHand))
+        Add(ToggleHand, Key.Space);
+        Add(ToggleOverhead, Key.Tab);
+    }
+
+    private static void Add(string action, Key key)
+    {
+        if (InputMap.HasAction(action))
             return;
 
-        InputMap.AddAction(ToggleHand);
-        InputMap.ActionAddEvent(ToggleHand, new InputEventKey { PhysicalKeycode = Key.Space });
+        InputMap.AddAction(action);
+        InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
     }
 }

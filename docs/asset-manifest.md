@@ -62,6 +62,7 @@ Physical size: **63 × 88 mm** (standard poker), 2 mm thick placeholder.
 | CARD-FACE-REVERSE | `assets/cards/face_reverse.png` | Power card | ⬜ |
 | CARD-FACE-BURN | `assets/cards/face_burn.png` | Power card | ⬜ |
 | CARD-BACK | `assets/cards/back.png` | Shared back | ⬜ |
+| CARD-FACE-HIDDEN | `assets/cards/face_hidden.png` | Shown on the face side of any card you're not allowed to see (opponents' hands, face-down cards, draw/burn piles), e.g. a frosted/blurred design. Purely decorative: the real value is never rendered on hidden cards. | ⬜ |
 | CARD-MESH (optional) | `assets/cards/card.glb` | Rounded-corner card mesh, if wanted. UVs: top face = face texture, bottom = back. | ⬜ |
 
 (Card textures aren't wired up yet; `CardView` will load these paths in the art-pass milestone.)
