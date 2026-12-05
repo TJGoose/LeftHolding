@@ -14,6 +14,7 @@ public partial class Hud : CanvasLayer
     private Button _play = null!;
     private Button _pickUp = null!;
     private Tween? _pickUpPulse;
+    private PowerPopup _powerPopup = null!;
     private Button _confirm = null!;
     private HBoxContainer _gameOverRow = null!;
 
@@ -62,6 +63,9 @@ public partial class Hud : CanvasLayer
         _play = CreateHandButton("Play selected");
         _play.Pressed += () => PlayPressed?.Invoke();
         _playRow.AddChild(_play);
+
+        _powerPopup = new PowerPopup();
+        AddChild(_powerPopup);
 
         // Pick up pile only appears when you have to: big, centre screen, pulsing red.
         _pickUp = CreatePickUpButton();
@@ -218,6 +222,14 @@ public partial class Hud : CanvasLayer
     }
 
     public void SetStatus(string text) => _status.Text = text;
+
+    /// <summary>Queues a centre-screen notice for a power card effect; each shows in turn and fades by itself.</summary>
+    public void ShowPowerPopup(string title, string detail) => _powerPopup.Pop(title, detail);
+
+    public void ClearPowerPopups() => _powerPopup.Clear();
+
+    /// <summary>Seconds until the showing/queued power popups have all been readable long enough.</summary>
+    public double PowerPopupSecondsUntilRead => _powerPopup.SecondsUntilRead;
 
     public void SetHint(string text) => _hint.Text = text;
 
