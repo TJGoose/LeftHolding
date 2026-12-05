@@ -13,6 +13,7 @@ public partial class Hud : CanvasLayer
     private HBoxContainer _playRow = null!;
     private Button _play = null!;
     private Button _pickUp = null!;
+    private Tween? _pickUpPulse;
     private Button _confirm = null!;
     private HBoxContainer _gameOverRow = null!;
 
@@ -53,7 +54,7 @@ public partial class Hud : CanvasLayer
         _confirm.Visible = false;
         AddChild(_confirm);
 
-        // During play: Play selected and Pick up pile side by side.
+        // During play: Play selected under the hand.
         _playRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         _playRow.AddThemeConstantOverride("separation", 16);
         AddChild(_playRow);
@@ -62,9 +63,11 @@ public partial class Hud : CanvasLayer
         _play.Pressed += () => PlayPressed?.Invoke();
         _playRow.AddChild(_play);
 
-        _pickUp = CreateHandButton("Pick up pile");
+        // Pick up pile only appears when you have to: big, centre screen, pulsing red.
+        _pickUp = CreatePickUpButton();
         _pickUp.Pressed += () => PickUpPressed?.Invoke();
-        _playRow.AddChild(_pickUp);
+        AddChild(_pickUp);
+        CentreOnScreen(_pickUp, _pickUp.CustomMinimumSize);
 
         // After the game: Play again and Main menu.
         _gameOverRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
@@ -131,6 +134,75 @@ public partial class Hud : CanvasLayer
         return button;
     }
 
+    /// <summary>
+    /// Pins a control's centre to the screen centre at a fixed size. Offsets are set explicitly and it
+    /// grows in both directions, so it stays centred even before Godot has computed its size
+    /// (a plain Center preset on a not-yet-sized control leaves its top-left corner at the centre).
+    /// Pivot is the middle so scale animations grow evenly.
+    /// </summary>
+    private static void CentreOnScreen(Control control, Vector2 size)
+    {
+        control.AnchorLeft = 0.5f;
+        control.AnchorRight = 0.5f;
+        control.AnchorTop = 0.5f;
+        control.AnchorBottom = 0.5f;
+        control.OffsetLeft = -size.X / 2f;
+        control.OffsetRight = size.X / 2f;
+        control.OffsetTop = -size.Y / 2f;
+        control.OffsetBottom = size.Y / 2f;
+        control.GrowHorizontal = Control.GrowDirection.Both;
+        control.GrowVertical = Control.GrowDirection.Both;
+        control.PivotOffset = size / 2f;
+    }
+
+    private void SetPickUpVisible(bool visible)
+    {
+        if (_pickUp.Visible == visible)
+            return;
+
+        _pickUp.Visible = visible;
+        _pickUpPulse?.Kill();
+        _pickUpPulse = null;
+        _pickUp.Scale = Vector2.One;
+        _pickUp.Modulate = Colors.White;
+
+        if (!visible)
+            return;
+
+        // Gentle grow-and-brighten pulse, looping until hidden.
+        const double half = 0.45;
+        _pickUpPulse = CreateTween().SetLoops();
+        _pickUpPulse.TweenProperty(_pickUp, "scale", new Vector2(1.08f, 1.08f), half)
+            .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _pickUpPulse.Parallel().TweenProperty(_pickUp, "modulate", new Color(1.35f, 1.15f, 1.15f), half);
+        _pickUpPulse.TweenProperty(_pickUp, "scale", Vector2.One, half)
+            .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+        _pickUpPulse.Parallel().TweenProperty(_pickUp, "modulate", Colors.White, half);
+    }
+
+    private static Button CreatePickUpButton()
+    {
+        var button = new Button
+        {
+            Text = "PICK UP PILE",
+            CustomMinimumSize = new Vector2(480f, 120f),
+            FocusMode = Control.FocusModeEnum.None,
+            Visible = false,
+        };
+        button.AddThemeFontSizeOverride("font_size", 48);
+
+        var red = new Color(0.82f, 0.12f, 0.1f);
+        button.AddThemeStyleboxOverride("normal", Box(red, border: new Color(1f, 0.75f, 0.7f)));
+        button.AddThemeStyleboxOverride("hover", Box(red.Lightened(0.15f), border: Colors.White));
+        button.AddThemeStyleboxOverride("pressed", Box(red.Darkened(0.2f), border: Colors.White));
+
+        foreach (var name in new[] { "font_color", "font_hover_color", "font_pressed_color" })
+            button.AddThemeColorOverride(name, Colors.White);
+        button.AddThemeConstantOverride("outline_size", 6);
+        button.AddThemeColorOverride("font_outline_color", new Color(0.3f, 0f, 0f));
+        return button;
+    }
+
     private static StyleBoxFlat Box(Color fill, Color? border = null)
     {
         var box = new StyleBoxFlat { BgColor = fill };
@@ -165,7 +237,7 @@ public partial class Hud : CanvasLayer
     {
         _gameOverRow.Visible = showGameOver;
         _play.Disabled = !play;
-        _pickUp.Disabled = !pickUp;
+        SetPickUpVisible(pickUp && showPlay && !showConfirm);
         _playRow.Visible = showPlay && !showConfirm;
         _confirm.Disabled = !confirm;
         _confirm.Visible = showConfirm;
