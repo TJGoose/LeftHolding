@@ -33,6 +33,10 @@ public partial class GameDirector : Node3D
     private bool _waitingForLocal;
     private Vector2? _pendingClick;
 
+    /// <summary>True: hand lies face down on the table. False: held up in view.</summary>
+    private bool _handLowered;
+
+
     /// <summary>Set by <see cref="Main"/> before this node enters the tree.</summary>
     public SeatedCamera Camera { get; set; } = null!;
 
@@ -211,7 +215,8 @@ public partial class GameDirector : Node3D
 
         for (int i = 0; i < count; i++)
         {
-            var card = _layout.LocalHand(LocalSeat, i, count, selected: false);
+            // Always measured from the raised position so the buttons don't jump when the hand is lowered.
+            var card = _layout.LocalHand(LocalSeat, i, count, selected: false, lowered: false);
             // The near edge of the card (local +Z) is the lowest point on screen.
             var nearEdge = card * new Vector3(0f, 0f, CardView.Length / 2f);
             var screen = Camera.UnprojectPosition(nearEdge);
@@ -226,6 +231,23 @@ public partial class GameDirector : Node3D
     {
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
             _pendingClick = click.Position;
+
+        // Space (rebindable via InputActions.ToggleHand) raises/lowers the hand.
+        if (@event.IsActionPressed(InputActions.ToggleHand))
+        {
+            GetViewport().SetInputAsHandled();
+            SetHandLowered(!_handLowered);
+        }
+    }
+
+    private void SetHandLowered(bool lowered)
+    {
+        if (_engine is null || _handLowered == lowered)
+            return;
+
+        _handLowered = lowered;
+        UpdateHud();
+        Relayout(0.25);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -248,10 +270,20 @@ public partial class GameDirector : Node3D
 
     private void OnCardClicked(int cardId)
     {
-        if (!_waitingForLocal || _engine is null)
+        if (_engine is null)
             return;
 
         var me = _engine.State.Players[LocalSeat];
+
+        // Clicking a lowered hand picks it back up rather than selecting a card you can't see.
+        if (_handLowered && me.Hand.Any(c => c.Id == cardId))
+        {
+            SetHandLowered(false);
+            return;
+        }
+
+        if (!_waitingForLocal)
+            return;
 
         if (_engine.State.Phase == Phase.ChoosingFaceUp)
         {
@@ -328,9 +360,11 @@ public partial class GameDirector : Node3D
         void Place(Card card, Transform3D target, bool revealed, CardSource? zone = null)
         {
             var view = _cards[card.Id];
-            bool playable = myTurn && zone is not null && zone == activeSource && zone != CardSource.FaceDown &&
-                            PlayRules.CanPlayOn(card, state.PileValue);
-            view.SetState(revealed, _selected.Contains(card.Id), playable);
+            // A lowered hand shows only plain card backs: no selection or playable tint.
+            bool hiddenHand = zone == CardSource.Hand && _handLowered;
+            bool playable = !hiddenHand && myTurn && zone is not null && zone == activeSource &&
+                            zone != CardSource.FaceDown && PlayRules.CanPlayOn(card, state.PileValue);
+            view.SetState(revealed, !hiddenHand && _selected.Contains(card.Id), playable);
             view.MoveTo(target, seconds);
         }
 
@@ -355,9 +389,9 @@ public partial class GameDirector : Node3D
             for (int i = 0; i < hand.Count; i++)
             {
                 var target = local
-                    ? _layout.LocalHand(seat, i, hand.Count, _selected.Contains(hand[i].Id))
+                    ? _layout.LocalHand(seat, i, hand.Count, _selected.Contains(hand[i].Id), _handLowered)
                     : _layout.OpponentHand(seat, i, hand.Count);
-                Place(hand[i], target, revealed: local, local ? CardSource.Hand : null);
+                Place(hand[i], target, revealed: local && !_handLowered, local ? CardSource.Hand : null);
             }
         }
     }
@@ -381,7 +415,8 @@ public partial class GameDirector : Node3D
         string beat = state.PileValue == 0 ? "anything" : state.PileValue.ToString();
         Hud.SetStatus($"{turn}    Beat: {beat}    Draw pile: {state.DrawPile.Count}    Burned: {state.BurnPile.Count}    Direction: {(state.Direction > 0 ? "+1" : "-1")}");
 
-        string hint = state.Phase switch
+        bool handDown = _handLowered && me.Hand.Count > 0 && state.Phase != Phase.Finished;
+        string hint = handDown ? "Your hand is face down. Press Space (or click your cards) to pick it up." : state.Phase switch
         {
             Phase.ChoosingFaceUp when !me.HasChosenFaceUp =>
                 $"Choose {_engine.Rules.FaceUpCount} cards from your hand to place face-up, then Confirm.",

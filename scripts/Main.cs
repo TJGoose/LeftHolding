@@ -7,7 +7,11 @@ public partial class Main : Node
 {
     private Node? _current;
 
-    public override void _Ready() => ShowMainMenu();
+    public override void _Ready()
+    {
+        InputActions.Register();
+        ShowMainMenu();
+    }
 
     private void ShowMainMenu()
     {
