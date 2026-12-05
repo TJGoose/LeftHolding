@@ -36,10 +36,6 @@ public partial class Hud : CanvasLayer
         var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         panel.AddChild(buttons);
 
-        _play = new Button { Text = "Play selected" };
-        _play.Pressed += () => PlayPressed?.Invoke();
-        buttons.AddChild(_play);
-
         _pickUp = new Button { Text = "Pick up pile" };
         _pickUp.Pressed += () => PickUpPressed?.Invoke();
         buttons.AddChild(_pickUp);
@@ -64,28 +60,42 @@ public partial class Hud : CanvasLayer
 
         panel.AddChild(new Label { Text = "Left click: select / flip cards.  Right drag: look around." });
 
-        // Stands on its own under the player's hand during setup; positioned by GameDirector.
-        _confirm = CreateConfirmButton();
+        // These stand on their own under the player's hand (same spot; only one shows at a time).
+        // Positioned by GameDirector.
+        _confirm = CreateHandButton("Confirm face-up cards");
         _confirm.Pressed += () => ConfirmPressed?.Invoke();
         AddChild(_confirm);
+
+        _play = CreateHandButton("Play selected");
+        _play.Pressed += () => PlayPressed?.Invoke();
+        AddChild(_play);
     }
 
-    /// <summary>Centres the confirm button horizontally on <paramref name="screenPoint"/>, with its top edge there.</summary>
-    public void PlaceConfirmButton(Vector2 screenPoint)
+    /// <summary>
+    /// Centres the under-hand buttons (Confirm / Play selected) horizontally on
+    /// <paramref name="screenPoint"/>, with their top edge there.
+    /// </summary>
+    public void PlaceHandButtons(Vector2 screenPoint)
+    {
+        Place(_confirm, screenPoint);
+        Place(_play, screenPoint);
+    }
+
+    private void Place(Button button, Vector2 screenPoint)
     {
         var viewport = GetViewport().GetVisibleRect().Size;
-        var size = _confirm.Size;
+        var size = button.Size;
         float x = Mathf.Clamp(screenPoint.X - size.X / 2f, 8f, viewport.X - size.X - 8f);
         float y = Mathf.Clamp(screenPoint.Y, 8f, viewport.Y - size.Y - 8f);
-        _confirm.Position = new Vector2(x, y);
+        button.Position = new Vector2(x, y);
     }
 
     /// <summary>Greyed out while disabled; bright once the click is allowed.</summary>
-    private static Button CreateConfirmButton()
+    private static Button CreateHandButton(string text)
     {
         var button = new Button
         {
-            Text = "Confirm face-up cards",
+            Text = text,
             CustomMinimumSize = new Vector2(300f, 52f),
             Disabled = true,
             Visible = false,
@@ -134,13 +144,15 @@ public partial class Hud : CanvasLayer
 
     public void ClearLog() => _log.Clear();
 
-    public void SetButtons(bool play, bool pickUp, bool confirm, bool showConfirm)
+    /// <param name="play">Play selected is clickable.</param>
+    /// <param name="showPlay">Play selected is shown under the hand.</param>
+    public void SetButtons(bool play, bool showPlay, bool pickUp, bool confirm, bool showConfirm)
     {
         _play.Disabled = !play;
+        _play.Visible = showPlay && !showConfirm;
         _pickUp.Disabled = !pickUp;
+        _pickUp.Visible = !showConfirm;
         _confirm.Disabled = !confirm;
         _confirm.Visible = showConfirm;
-        _play.Visible = !showConfirm;
-        _pickUp.Visible = !showConfirm;
     }
 }
