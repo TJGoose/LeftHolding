@@ -70,9 +70,19 @@ public sealed class TableLayout
         return InSeat(seat, local, new Basis(Vector3.Right, Mathf.Pi / 2f));
     }
 
-    /// <summary>The local player's hand: fanned near the table edge, tilted toward the camera.</summary>
-    public Transform3D LocalHand(int seat, int index, int count, bool selected)
+    /// <summary>
+    /// The local player's hand. Raised: fanned near the table edge, tilted toward the camera.
+    /// Lowered: face down, flat on the table just in front of the player.
+    /// </summary>
+    public Transform3D LocalHand(int seat, int index, int count, bool selected, bool lowered)
     {
+        if (lowered)
+        {
+            float flatSpacing = Mathf.Min(0.07f, 0.5f / Mathf.Max(count, 1));
+            var flat = new Vector3(RowX(index, count, flatSpacing), CardY + index * CardView.Thickness, -0.09f);
+            return InSeat(seat, flat, FaceDownBasis);
+        }
+
         float spacing = Mathf.Min(0.07f, 0.62f / Mathf.Max(count, 1));
         var local = new Vector3(
             RowX(index, count, spacing),
