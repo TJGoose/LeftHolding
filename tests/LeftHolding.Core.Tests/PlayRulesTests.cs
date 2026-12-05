@@ -54,10 +54,10 @@ public class PlayRulesTests
     }
 
     [Theory]
-    [InlineData(4, new[] { 0, 3, 4 })]
-    [InlineData(5, new[] { 0, 3, 4, 5 })]
-    [InlineData(6, new[] { 0, 3, 4, 5, 6 })]
-    public void SameRankBurnOptionsAreOffThenThreeUpToCopies(int copies, int[] expected)
+    [InlineData(4, new[] { 0, 4 })]
+    [InlineData(5, new[] { 0, 4, 5 })]
+    [InlineData(6, new[] { 0, 4, 5, 6 })]
+    public void SameRankBurnOptionsAreOffThenFourUpToCopies(int copies, int[] expected)
     {
         var deck = new DeckSpec(10, copies, 3);
         Assert.Equal(expected, RuleSet.SameRankBurnOptions(deck).ToArray());

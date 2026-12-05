@@ -38,14 +38,14 @@ public sealed record RuleSet
     /// </summary>
     public int? SameRankBurnLength { get; init; }
 
-    /// <summary>Lowest run length offered (2 in a row would burn far too often).</summary>
-    public const int MinSameRankBurnLength = 3;
+    /// <summary>Lowest run length offered (shorter runs burn too often).</summary>
+    public const int MinSameRankBurnLength = 4;
 
     /// <summary>The run length actually used with a given deck.</summary>
     public int EffectiveSameRankBurnLength(DeckSpec deck) => SameRankBurnLength ?? deck.CopiesPerRank;
 
     /// <summary>
-    /// Allowed values for <see cref="SameRankBurnLength"/> with a deck: 0 (off), then 3 up to the
+    /// Allowed values for <see cref="SameRankBurnLength"/> with a deck: 0 (off), then 4 up to the
     /// copies per rank (a longer run can't happen). The last entry is the recommended value.
     /// </summary>
     public static IReadOnlyList<int> SameRankBurnOptions(DeckSpec deck) =>

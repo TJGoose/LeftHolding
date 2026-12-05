@@ -229,9 +229,10 @@ public class EngineTests
     [Fact]
     public void BurnRunCanBeShortened()
     {
-        var rules = RuleSet.Default with { SameRankBurnLength = 3 };
+        // 4 players normally need five in a row; set to four.
+        var rules = RuleSet.Default with { SameRankBurnLength = 4 };
         var four = N(4);
-        var t = new Table(3, rules).Hand(0, four, N(9)).Hand(1, N(4)).Hand(2, N(5)).Pile(N(4), N(4));
+        var t = new Table(4, rules).Hand(0, four, N(9)).Hand(1, N(4)).Hand(2, N(5)).Hand(3, N(6)).Pile(N(4), N(4), N(4));
 
         t.Play(0, four);
 

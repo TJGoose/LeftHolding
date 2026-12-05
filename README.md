@@ -57,7 +57,7 @@ tunable through `RuleSet` (deck size per player count, burn behaviour, 2-player 
   **Reverse** (flips direction, transparent; with 2 players: play again), **Burn** (clears the pile, go again).
 - Play a card equal to or higher than the pile, or pick up the pile. Several cards of the same value
   can be played together. All copies of a value in a row burn the pile (4 in a row with a 52-card
-  deck, 5 with 66, 6 with 76/80); adjustable on the setup screen (Off, or 3 up to that).
+  deck, 5 with 66, 6 with 76/80); adjustable on the setup screen (Off, or 4 up to that).
 - Hands refill to 3 while the draw pile lasts. Then play your face-up cards, then flip face-down
   cards blind. A failed flip picks up the pile plus that card.
 - The last player holding cards loses.
