@@ -33,7 +33,7 @@ Or use Rider's unit test runner. The tests don't need Godot.
 LeftHolding.sln
 LeftHolding.csproj            Godot game project (presentation only)
 project.godot
-scenes/Main.tscn              Entry scene; everything else is built in code for now
+scenes/Main.tscn              Entry scene: main menu, then the game table (built in code)
 scripts/                      Godot C#: GameDirector, CardView, TableLayout, HUD, placeholders
 src/LeftHolding.Core/         Rules engine: pure C#, no Godot references
 tests/LeftHolding.Core.Tests/ xUnit tests incl. bot-vs-bot soak tests
