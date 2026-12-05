@@ -78,6 +78,10 @@ Physical size: **63 × 88 mm** (standard poker), 2 mm thick placeholder.
 | SFX-REVERSE | Reverse |
 | MUS-AMBIENT | Background loop |
 
-## UI (later)
+## UI
 
-Menu, HUD, fonts. The current HUD (`scripts/Hud.cs`) is a debug overlay.
+| ID | Where | Notes | Status |
+|---|---|---|---|
+| UI-MENU | `scripts/MainMenu.cs` | Title screen. Currently a flat grey background, plain "LEFT HOLDING" text and default Godot buttons (Single Player, Multi Player, Settings). Needs: background (or a 3D menu scene), logo/title art, button style. | ⬜ |
+| UI-FONT | `assets/ui/` | Title and body fonts (check the licence allows commercial use). | ⬜ |
+| UI-HUD | `scripts/Hud.cs` | In-game HUD. Currently a debug overlay. | ⬜ |
