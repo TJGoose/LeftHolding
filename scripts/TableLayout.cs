@@ -57,7 +57,8 @@ public sealed class TableLayout
     /// <summary>
     /// Overhead view: high above the table looking (almost) straight down, your seat at the bottom
     /// of the screen. A slight tilt keeps it from feeling flat. Height fits the whole table top plus
-    /// a margin inside the camera's 60° vertical field of view.
+    /// a small margin inside the camera's 60° vertical field of view (the screen is wider than tall,
+    /// so the sides have more room).
     /// </summary>
     public Transform3D OverheadCamera
     {
@@ -65,7 +66,7 @@ public sealed class TableLayout
         {
             float tilt = Mathf.DegToRad(8f);
             float halfFov = Mathf.DegToRad(30f);
-            float height = (TableRadius + 0.2f) / Mathf.Tan(halfFov);
+            float height = (TableRadius + 0.03f) / Mathf.Tan(halfFov);
             var position = new Vector3(0f, TableTop + height, height * Mathf.Tan(tilt));
             var basis = Basis.FromEuler(new Vector3(-(Mathf.Pi / 2f - tilt), 0f, 0f));
             return new Transform3D(basis, position);

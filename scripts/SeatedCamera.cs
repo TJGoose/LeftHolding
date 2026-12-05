@@ -19,6 +19,14 @@ public partial class SeatedCamera : Camera3D
     private const float MaxPitch = 0.25f;
     private const double GlideSeconds = 0.45;
 
+    /// <summary>
+    /// Render layer for things that would block the overhead view (the hanging lamp). The overhead
+    /// camera doesn't draw this layer; lights on it still light the scene.
+    /// </summary>
+    public const uint OverheadHiddenLayer = 1u << 1;
+
+    private const uint AllLayers = 0xFFFFF;
+
     private float _yaw;
     private float _pitch = -0.62f;
     private Vector3 _seatPosition = new(0f, 1.22f, 1.12f);
@@ -43,6 +51,7 @@ public partial class SeatedCamera : Camera3D
         _yaw = 0f;
         _pitch = restPitch;
         IsOverhead = false;
+        CullMask = AllLayers;
         Transform = SeatedTransform();
     }
 
@@ -52,6 +61,7 @@ public partial class SeatedCamera : Camera3D
             return;
 
         IsOverhead = overhead;
+        CullMask = overhead ? AllLayers & ~OverheadHiddenLayer : AllLayers;
         _glide?.Kill();
         _glide = CreateTween();
         _glide.TweenProperty(this, "transform", overhead ? _overheadTransform : SeatedTransform(), GlideSeconds)
