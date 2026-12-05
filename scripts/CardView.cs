@@ -48,6 +48,7 @@ public partial class CardView : Node3D
             Modulate = Colors.Black,
             OutlineSize = 0,
             DoubleSided = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = new Vector3(0f, Thickness / 2f + 0.0005f, 0f),
             RotationDegrees = new Vector3(-90f, 0f, 0f),
         };
@@ -61,6 +62,7 @@ public partial class CardView : Node3D
             Modulate = new Color(0.25f, 0.25f, 0.25f),
             OutlineSize = 0,
             DoubleSided = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = new Vector3(0f, -(Thickness / 2f + 0.0005f), 0f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
         });
