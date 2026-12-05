@@ -426,8 +426,11 @@ public partial class GameDirector : Node3D
                 : "You got out! Play again, or head back to the main menu.",
             Phase.Playing when _waitingForLocal && me.ActiveSource == CardSource.FaceDown =>
                 "Click one of your face-down cards to flip it.",
+            Phase.Playing when _waitingForLocal && _engine.Validate(new PickUpPile(LocalSeat)) is null &&
+                               !Moves.Legal(_engine.ViewFor(LocalSeat)).Any(a => a is PlayCards) =>
+                "Nothing you can play. Pick up the pile.",
             Phase.Playing when _waitingForLocal =>
-                "Select cards of the same value (green = playable), then Play selected. If nothing is playable, Pick up pile.",
+                "Select cards of the same value (green = playable), then Play selected.",
             _ => "",
         };
         Hud.SetHint(hint);
