@@ -9,7 +9,7 @@ namespace LeftHolding.Game;
 /// Shown between Single Player and the table: number of players, deck size and the same-rank burn rule.
 /// The deck starts at the recommended size for the player count and can only be raised, in steps
 /// of the larger recommended decks (RuleSet.DeckOptions). Changing the player count resets it.
-/// The burn rule defaults to the deck's copies per rank (Off, or 3 up to that), and resets with the deck.
+/// The burn rule defaults to the deck's copies per rank (Off, or 4 up to that), and resets with the deck.
 /// Later: bot difficulty, house rules, etc.
 /// </summary>
 public partial class SinglePlayerSetup : Control
@@ -25,8 +25,6 @@ public partial class SinglePlayerSetup : Control
     private Label _playersSummary = null!;
     private Label _deckCount = null!;
     private Label _deckNote = null!;
-    private Label _deckContents = null!;
-    private Label _estimate = null!;
     private Button _fewerCards = null!;
     private Button _moreCards = null!;
     private Label _burnValue = null!;
@@ -50,7 +48,7 @@ public partial class SinglePlayerSetup : Control
         var column = MenuStyle.BuildScreen(this);
 
         column.AddChild(MenuStyle.Title("SINGLE PLAYER", 72));
-        column.AddChild(MenuStyle.Gap(32f));
+        column.AddChild(MenuStyle.Gap(20f));
 
         // ---- players ----
         column.AddChild(MenuStyle.Caption("Players at the table"));
@@ -79,7 +77,7 @@ public partial class SinglePlayerSetup : Control
 
         _playersSummary = MenuStyle.Caption("", 20);
         column.AddChild(_playersSummary);
-        column.AddChild(MenuStyle.Gap(24f));
+        column.AddChild(MenuStyle.Gap(16f));
 
         // ---- deck ----
         column.AddChild(MenuStyle.Caption("Cards in deck"));
@@ -107,9 +105,7 @@ public partial class SinglePlayerSetup : Control
 
         _deckNote = MenuStyle.Caption("", 20);
         column.AddChild(_deckNote);
-        _deckContents = MenuStyle.Caption("", 18);
-        column.AddChild(_deckContents);
-        column.AddChild(MenuStyle.Gap(24f));
+        column.AddChild(MenuStyle.Gap(16f));
 
         // ---- same-rank burn ----
         column.AddChild(MenuStyle.Caption("Burn the pile on"));
@@ -138,11 +134,7 @@ public partial class SinglePlayerSetup : Control
         _burnNote = MenuStyle.Caption("", 18);
         column.AddChild(_burnNote);
 
-        column.AddChild(MenuStyle.Gap(16f));
-        _estimate = MenuStyle.Caption("", 20);
-        column.AddChild(_estimate);
-
-        column.AddChild(MenuStyle.Gap(32f));
+        column.AddChild(MenuStyle.Gap(24f));
 
         // ---- start / back ----
         var start = MenuStyle.MenuButton("Start game");
@@ -197,8 +189,6 @@ public partial class SinglePlayerSetup : Control
 
         _deckCount.Text = deck.Size.ToString();
         _deckNote.Text = extra == 0 ? "(recommended)" : $"(+{extra} over recommended)";
-        _deckContents.Text =
-            $"Numbers 1-{deck.Ranks}, {deck.CopiesPerRank} of each  +  {deck.EachPower} of each power card";
 
         _fewerCards.Disabled = _deckIndex == 0;
         _moreCards.Disabled = _deckIndex == _deckOptions.Count - 1;
@@ -221,8 +211,6 @@ public partial class SinglePlayerSetup : Control
 
         _shorterRun.Disabled = _burnIndex == 0;
         _longerRun.Disabled = recommended;
-
-        _estimate.Text = GameLengthEstimate.Describe(_players, Rules);
     }
 
     private static Button StepButton(string text)
