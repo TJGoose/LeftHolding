@@ -1,4 +1,5 @@
 using Godot;
+using LeftHolding.Core;
 
 namespace LeftHolding.Game;
 
@@ -28,9 +29,9 @@ public partial class Main : Node
         SwitchTo(setup);
     }
 
-    private void StartSinglePlayer(int players)
+    private void StartSinglePlayer(int players, DeckSpec deck)
     {
-        var table = new GameTable { Players = players };
+        var table = new GameTable { Players = players, Rules = RuleSet.Default.WithDeck(deck) };
         table.QuitToMenuRequested += ShowMainMenu;
         SwitchTo(table);
     }
