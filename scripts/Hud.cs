@@ -67,8 +67,7 @@ public partial class Hud : CanvasLayer
         _pickUp = CreatePickUpButton();
         _pickUp.Pressed += () => PickUpPressed?.Invoke();
         AddChild(_pickUp);
-        _pickUp.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        _pickUp.PivotOffset = _pickUp.CustomMinimumSize / 2f;
+        CentreOnScreen(_pickUp, _pickUp.CustomMinimumSize);
 
         // After the game: Play again and Main menu.
         _gameOverRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
@@ -133,6 +132,27 @@ public partial class Hud : CanvasLayer
         button.AddThemeColorOverride("font_focus_color", dark);
         button.AddThemeColorOverride("font_disabled_color", new Color(0.6f, 0.6f, 0.6f));
         return button;
+    }
+
+    /// <summary>
+    /// Pins a control's centre to the screen centre at a fixed size. Offsets are set explicitly and it
+    /// grows in both directions, so it stays centred even before Godot has computed its size
+    /// (a plain Center preset on a not-yet-sized control leaves its top-left corner at the centre).
+    /// Pivot is the middle so scale animations grow evenly.
+    /// </summary>
+    private static void CentreOnScreen(Control control, Vector2 size)
+    {
+        control.AnchorLeft = 0.5f;
+        control.AnchorRight = 0.5f;
+        control.AnchorTop = 0.5f;
+        control.AnchorBottom = 0.5f;
+        control.OffsetLeft = -size.X / 2f;
+        control.OffsetRight = size.X / 2f;
+        control.OffsetTop = -size.Y / 2f;
+        control.OffsetBottom = size.Y / 2f;
+        control.GrowHorizontal = Control.GrowDirection.Both;
+        control.GrowVertical = Control.GrowDirection.Both;
+        control.PivotOffset = size / 2f;
     }
 
     private void SetPickUpVisible(bool visible)
