@@ -32,13 +32,10 @@ public partial class GameDirector : Node3D
     private int _generation;
     private bool _waitingForLocal;
     private Vector2? _pendingClick;
-    private Vector2? _rightPressPosition;
 
     /// <summary>True: hand lies face down on the table. False: held up in view.</summary>
     private bool _handLowered;
 
-    /// <summary>A right click that moves less than this (pixels) toggles the hand; more is a look-around drag.</summary>
-    private const float RightClickSlop = 6f;
 
     /// <summary>Set by <see cref="Main"/> before this node enters the tree.</summary>
     public SeatedCamera Camera { get; set; } = null!;
@@ -232,25 +229,14 @@ public partial class GameDirector : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventMouseButton button)
-            return;
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+            _pendingClick = click.Position;
 
-        if (button is { Pressed: true, ButtonIndex: MouseButton.Left })
-            _pendingClick = button.Position;
-
-        // Right click (without dragging) raises/lowers the hand; right drag is the camera's look-around.
-        if (button.ButtonIndex == MouseButton.Right)
+        // Space (rebindable via InputActions.ToggleHand) raises/lowers the hand.
+        if (@event.IsActionPressed(InputActions.ToggleHand))
         {
-            if (button.Pressed)
-            {
-                _rightPressPosition = button.Position;
-            }
-            else if (_rightPressPosition is { } pressedAt)
-            {
-                _rightPressPosition = null;
-                if (pressedAt.DistanceTo(button.Position) <= RightClickSlop)
-                    SetHandLowered(!_handLowered);
-            }
+            GetViewport().SetInputAsHandled();
+            SetHandLowered(!_handLowered);
         }
     }
 
@@ -430,7 +416,7 @@ public partial class GameDirector : Node3D
         Hud.SetStatus($"{turn}    Beat: {beat}    Draw pile: {state.DrawPile.Count}    Burned: {state.BurnPile.Count}    Direction: {(state.Direction > 0 ? "+1" : "-1")}");
 
         bool handDown = _handLowered && me.Hand.Count > 0 && state.Phase != Phase.Finished;
-        string hint = handDown ? "Your hand is face down. Right click (or click your cards) to pick it up." : state.Phase switch
+        string hint = handDown ? "Your hand is face down. Press Space (or click your cards) to pick it up." : state.Phase switch
         {
             Phase.ChoosingFaceUp when !me.HasChosenFaceUp =>
                 $"Choose {_engine.Rules.FaceUpCount} cards from your hand to place face-up, then Confirm.",
