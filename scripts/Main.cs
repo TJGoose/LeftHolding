@@ -2,7 +2,7 @@ using Godot;
 
 namespace LeftHolding.Game;
 
-/// <summary>App root: shows the main menu, then swaps it for the game table.</summary>
+/// <summary>App root: main menu → single player setup → game table, one screen at a time.</summary>
 public partial class Main : Node
 {
     private Node? _current;
@@ -12,13 +12,21 @@ public partial class Main : Node
     private void ShowMainMenu()
     {
         var menu = new MainMenu();
-        menu.SinglePlayerPressed += StartSinglePlayer;
+        menu.SinglePlayerPressed += ShowSinglePlayerSetup;
         SwitchTo(menu);
     }
 
-    private void StartSinglePlayer()
+    private void ShowSinglePlayerSetup()
     {
-        var table = new GameTable { Players = 3 };
+        var setup = new SinglePlayerSetup();
+        setup.StartPressed += StartSinglePlayer;
+        setup.BackPressed += ShowMainMenu;
+        SwitchTo(setup);
+    }
+
+    private void StartSinglePlayer(int players)
+    {
+        var table = new GameTable { Players = players };
         table.QuitToMenuRequested += ShowMainMenu;
         SwitchTo(table);
     }

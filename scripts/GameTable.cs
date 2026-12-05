@@ -54,6 +54,8 @@ public partial class GameTable : Node3D
         var hud = new Hud();
         AddChild(hud);
 
+        hud.MainMenuPressed += () => QuitToMenuRequested?.Invoke();
+
         var director = new GameDirector { Camera = camera, Hud = hud };
         AddChild(director);
         director.NewGame(Players, GameDirector.NewSeed());

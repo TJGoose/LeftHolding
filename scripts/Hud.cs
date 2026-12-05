@@ -14,12 +14,13 @@ public partial class Hud : CanvasLayer
     private Button _play = null!;
     private Button _pickUp = null!;
     private Button _confirm = null!;
-    private SpinBox _players = null!;
+    private HBoxContainer _gameOverRow = null!;
 
     public event Action? PlayPressed;
     public event Action? PickUpPressed;
     public event Action? ConfirmPressed;
-    public event Action<int>? NewGamePressed;
+    public event Action? PlayAgainPressed;
+    public event Action? MainMenuPressed;
 
     public override void _Ready()
     {
@@ -34,18 +35,6 @@ public partial class Hud : CanvasLayer
         panel.AddChild(_hint);
         panel.AddChild(_error);
 
-        var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        panel.AddChild(buttons);
-
-
-        buttons.AddChild(new Label { Text = "   Players:" });
-        _players = new SpinBox { MinValue = 2, MaxValue = 6, Value = 3 };
-        buttons.AddChild(_players);
-
-        var newGame = new Button { Text = "New game" };
-        newGame.Pressed += () => NewGamePressed?.Invoke((int)_players.Value);
-        buttons.AddChild(newGame);
-
         _log = new RichTextLabel
         {
             CustomMinimumSize = new Vector2(460f, 240f),
@@ -55,7 +44,7 @@ public partial class Hud : CanvasLayer
         };
         panel.AddChild(_log);
 
-        panel.AddChild(new Label { Text = "Left click: select / flip cards.  Right drag: look around." });
+        panel.AddChild(new Label { Text = "Left click: select / flip cards.  Right drag: look around.  Esc: quit." });
 
         // These stand on their own under the player's hand (same spot; only one shows at a time).
         // Positioned by GameDirector.
@@ -76,6 +65,21 @@ public partial class Hud : CanvasLayer
         _pickUp = CreateHandButton("Pick up pile");
         _pickUp.Pressed += () => PickUpPressed?.Invoke();
         _playRow.AddChild(_pickUp);
+
+        // After the game: Play again and Main menu.
+        _gameOverRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _gameOverRow.AddThemeConstantOverride("separation", 16);
+        AddChild(_gameOverRow);
+
+        var playAgain = CreateHandButton("Play again");
+        playAgain.Disabled = false;
+        playAgain.Pressed += () => PlayAgainPressed?.Invoke();
+        _gameOverRow.AddChild(playAgain);
+
+        var mainMenu = CreateHandButton("Main menu");
+        mainMenu.Disabled = false;
+        mainMenu.Pressed += () => MainMenuPressed?.Invoke();
+        _gameOverRow.AddChild(mainMenu);
     }
 
     /// <summary>
@@ -86,6 +90,7 @@ public partial class Hud : CanvasLayer
     {
         Place(_confirm, screenPoint);
         Place(_playRow, screenPoint);
+        Place(_gameOverRow, screenPoint);
     }
 
     private void Place(Control control, Vector2 screenPoint)
@@ -153,8 +158,10 @@ public partial class Hud : CanvasLayer
     /// <param name="play">Play selected is clickable.</param>
     /// <param name="pickUp">Pick up pile is clickable.</param>
     /// <param name="showPlay">Play selected and Pick up pile are shown under the hand.</param>
-    public void SetButtons(bool play, bool pickUp, bool showPlay, bool confirm, bool showConfirm)
+    /// <param name="showGameOver">Play again and Main menu are shown under the hand.</param>
+    public void SetButtons(bool play, bool pickUp, bool showPlay, bool confirm, bool showConfirm, bool showGameOver)
     {
+        _gameOverRow.Visible = showGameOver;
         _play.Disabled = !play;
         _pickUp.Disabled = !pickUp;
         _playRow.Visible = showPlay && !showConfirm;
