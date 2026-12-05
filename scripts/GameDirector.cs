@@ -27,6 +27,7 @@ public partial class GameDirector : Node3D
     private readonly HashSet<int> _selected = new();
 
     private GameEngine? _engine;
+    private RuleSet _rules = RuleSet.Default;
     private IBot[] _bots = Array.Empty<IBot>();
     private TableLayout _layout = new(3);
     private int _generation;
@@ -48,13 +49,15 @@ public partial class GameDirector : Node3D
         Hud.PlayPressed += OnPlayPressed;
         Hud.PickUpPressed += OnPickUpPressed;
         Hud.ConfirmPressed += OnConfirmPressed;
-        Hud.PlayAgainPressed += () => NewGame(_layout.Players, NewSeed());
+        Hud.PlayAgainPressed += () => NewGame(_layout.Players, NewSeed(), _rules);
     }
 
     public static int NewSeed() => (int)(Time.GetTicksUsec() % (ulong)int.MaxValue);
 
-    public void NewGame(int players, int seed)
+    /// <param name="rules">Rules for this game, including the deck chosen on the setup screen. Reused by Play again.</param>
+    public void NewGame(int players, int seed, RuleSet rules)
     {
+        _rules = rules;
         _generation++;
         foreach (var card in _cards.Values)
             card.QueueFree();
@@ -67,7 +70,7 @@ public partial class GameDirector : Node3D
 
         _layout = new TableLayout(players);
         Camera.SitAt(_layout.CameraPosition, _layout.CameraRestPitch, _layout.OverheadCamera);
-        _engine = GameEngine.Start(players, seed, RuleSet.Default, out var events);
+        _engine = GameEngine.Start(players, seed, rules, out var events);
         _bots = Enumerable.Range(0, players).Select(i => (IBot)new SimpleBot(unchecked(seed + i))).ToArray();
 
         SpawnSeats(players);

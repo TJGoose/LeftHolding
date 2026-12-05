@@ -25,6 +25,31 @@ public class EngineTests
         Assert.Equal(players, events.OfType<CardsDealt>().Count());
     }
 
+    [Theory]
+    [InlineData(2, new[] { 52, 66, 76, 80 })]
+    [InlineData(3, new[] { 52, 66, 76, 80 })]
+    [InlineData(4, new[] { 66, 76, 80 })]
+    [InlineData(5, new[] { 76, 80 })]
+    [InlineData(6, new[] { 80 })]
+    public void DeckOptionsStartAtRecommendedAndOnlyGoUp(int players, int[] sizes)
+    {
+        var options = RuleSet.DeckOptions(players);
+
+        Assert.Equal(sizes, options.Select(d => d.Size).ToArray());
+        Assert.Equal(RuleSet.DefaultDeck(players), options[0]);
+    }
+
+    [Fact]
+    public void LargerDeckCanBeChosen()
+    {
+        var rules = RuleSet.Default.WithDeck(RuleSet.DefaultDeck(6));
+
+        var engine = GameEngine.Start(3, seed: 5, rules, out _);
+
+        Assert.Equal(80, engine.State.TotalCards);
+        Assert.Equal(80 - 27, engine.State.DrawPile.Count);
+    }
+
     [Fact]
     public void PlayStartsOnceEveryoneHasChosenFaceUp()
     {

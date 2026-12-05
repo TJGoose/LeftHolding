@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using LeftHolding.Core;
 
 namespace LeftHolding.Game;
 
@@ -14,6 +15,9 @@ public partial class GameTable : Node3D
 
     /// <summary>Number of players for the first game. Set before adding to the tree.</summary>
     public int Players { get; set; } = 3;
+
+    /// <summary>Rules for this table (incl. chosen deck). Set before adding to the tree.</summary>
+    public RuleSet Rules { get; set; } = RuleSet.Default;
 
     /// <summary>Raised when the player confirms they want to leave the game.</summary>
     public event Action? QuitToMenuRequested;
@@ -62,7 +66,7 @@ public partial class GameTable : Node3D
 
         var director = new GameDirector { Camera = camera, Hud = hud };
         AddChild(director);
-        director.NewGame(Players, GameDirector.NewSeed());
+        director.NewGame(Players, GameDirector.NewSeed(), Rules);
 
         _quitDialog = new ConfirmationDialog
         {

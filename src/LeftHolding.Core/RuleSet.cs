@@ -47,6 +47,25 @@ public sealed record RuleSet
     /// <summary>Deck to use for a given player count.</summary>
     public Func<int, DeckSpec> DeckFor { get; init; } = DefaultDeck;
 
+    /// <summary>
+    /// Decks a game with <paramref name="players"/> may use: the recommended deck for that count,
+    /// then each larger recommended deck up to the one for <see cref="MaxPlayers"/>. Never smaller
+    /// than recommended. Ordered smallest first; the first entry is the recommended deck.
+    /// </summary>
+    public static IReadOnlyList<DeckSpec> DeckOptions(int players)
+    {
+        var recommended = DefaultDeck(players);
+        return Enumerable.Range(MinPlayers, MaxPlayers - MinPlayers + 1)
+            .Select(DefaultDeck)
+            .Where(deck => deck.Size >= recommended.Size)
+            .DistinctBy(deck => deck.Size)
+            .OrderBy(deck => deck.Size)
+            .ToArray();
+    }
+
+    /// <summary>The default rules with a specific deck, whatever the player count.</summary>
+    public RuleSet WithDeck(DeckSpec deck) => this with { DeckFor = _ => deck };
+
     public static DeckSpec DefaultDeck(int players) => players switch
     {
         2 or 3 => new DeckSpec(Ranks: 10, CopiesPerRank: 4, EachPower: 3), // 52
