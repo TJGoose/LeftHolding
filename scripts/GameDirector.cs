@@ -159,7 +159,9 @@ public partial class GameDirector : Node3D
         }
 
         Hud.ClearError();
-        LogEvents(_engine.Apply(action));
+        var events = _engine.Apply(action);
+        LogEvents(events);
+        ShowPowerPopup(events);
         Relayout(MoveSeconds);
         return true;
     }
@@ -445,6 +447,16 @@ public partial class GameDirector : Node3D
             showGameOver: state.Phase == Phase.Finished,
             confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
             showConfirm: state.Phase == Phase.ChoosingFaceUp && !me.HasChosenFaceUp);
+    }
+
+    /// <summary>Pops up what a power card (or four of a kind) just did, if anything.</summary>
+    private void ShowPowerPopup(IReadOnlyList<GameEvent> events)
+    {
+        if (_engine is null)
+            return;
+
+        if (EventText.PowerEffect(events, LocalSeat, _engine.State.PileValue) is { } popup)
+            Hud.ShowPowerPopup(popup.Title, popup.Detail);
     }
 
     private void LogEvents(IEnumerable<GameEvent> events)

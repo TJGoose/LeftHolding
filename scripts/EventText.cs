@@ -7,6 +7,49 @@ namespace LeftHolding.Game;
 /// <summary>Turns engine events into log lines for the debug HUD.</summary>
 public static class EventText
 {
+    /// <summary>
+    /// Title and one-line detail describing the power effect in one action's events, or null if
+    /// no power card was played and nothing burned. <paramref name="pileValueAfter"/> is the pile
+    /// value once the action resolved (used for See-through).
+    /// </summary>
+    public static (string Title, string Detail)? PowerEffect(IReadOnlyList<GameEvent> events, int localSeat, int pileValueAfter)
+    {
+        string Who(int seat) => seat == localSeat ? "You" : $"Seat {seat}";
+        string GoesAgain(int seat) => seat == localSeat ? "You go again" : $"Seat {seat} goes again";
+
+        var played = events.OfType<CardsPlayed>().FirstOrDefault();
+        var burned = events.OfType<PileBurned>().FirstOrDefault();
+        bool extraTurn = events.OfType<ExtraTurn>().Any();
+        bool finished = played is not null && events.OfType<PlayerFinished>().Any(f => f.Seat == played.Seat);
+
+        if (burned is { Reason: BurnReason.FourOfAKind })
+        {
+            return ("FOUR OF A KIND",
+                extraTurn ? $"Pile burned. {GoesAgain(burned.Seat)}" : "Pile burned");
+        }
+
+        if (played is null || played.Cards[0].Power is not { } power)
+            return null;
+
+        string by = Who(played.Seat);
+        return power switch
+        {
+            PowerKind.Burn => ("BURN",
+                extraTurn ? $"{by} burned the pile. {GoesAgain(played.Seat)}" : $"{by} burned the pile"),
+            PowerKind.Reset => ("RESET",
+                $"{by} reset the pile. Anything can be played"),
+            PowerKind.SeeThrough => ("SEE-THROUGH",
+                pileValueAfter == 0 ? "Anything can be played" : $"Still need {pileValueAfter} or higher"),
+            PowerKind.Reverse when events.OfType<DirectionReversed>().Any() => ("REVERSE",
+                "Direction of play reversed"),
+            PowerKind.Reverse when extraTurn => ("REVERSE",
+                GoesAgain(played.Seat)),
+            PowerKind.Reverse => ("REVERSE",
+                finished ? $"{by} played it as a last card" : "Cancelled out, direction unchanged"),
+            _ => null,
+        };
+    }
+
     /// <summary>Returns null for events not worth logging.</summary>
     public static string? Describe(GameEvent e, int localSeat)
     {
