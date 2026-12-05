@@ -10,6 +10,7 @@ public partial class Hud : CanvasLayer
     private Label _hint = null!;
     private Label _error = null!;
     private RichTextLabel _log = null!;
+    private HBoxContainer _playRow = null!;
     private Button _play = null!;
     private Button _pickUp = null!;
     private Button _confirm = null!;
@@ -36,14 +37,6 @@ public partial class Hud : CanvasLayer
         var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         panel.AddChild(buttons);
 
-        _play = new Button { Text = "Play selected" };
-        _play.Pressed += () => PlayPressed?.Invoke();
-        buttons.AddChild(_play);
-
-        _pickUp = new Button { Text = "Pick up pile" };
-        _pickUp.Pressed += () => PickUpPressed?.Invoke();
-        buttons.AddChild(_pickUp);
-
 
         buttons.AddChild(new Label { Text = "   Players:" });
         _players = new SpinBox { MinValue = 2, MaxValue = 6, Value = 3 };
@@ -64,28 +57,51 @@ public partial class Hud : CanvasLayer
 
         panel.AddChild(new Label { Text = "Left click: select / flip cards.  Right drag: look around." });
 
-        // Stands on its own under the player's hand during setup; positioned by GameDirector.
-        _confirm = CreateConfirmButton();
+        // These stand on their own under the player's hand (same spot; only one shows at a time).
+        // Positioned by GameDirector.
+        _confirm = CreateHandButton("Confirm face-up cards");
         _confirm.Pressed += () => ConfirmPressed?.Invoke();
         AddChild(_confirm);
+
+        // During play: Play selected and Pick up pile side by side.
+        _playRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _playRow.AddThemeConstantOverride("separation", 16);
+        AddChild(_playRow);
+
+        _play = CreateHandButton("Play selected");
+        _play.Pressed += () => PlayPressed?.Invoke();
+        _playRow.AddChild(_play);
+
+        _pickUp = CreateHandButton("Pick up pile");
+        _pickUp.Pressed += () => PickUpPressed?.Invoke();
+        _playRow.AddChild(_pickUp);
     }
 
-    /// <summary>Centres the confirm button horizontally on <paramref name="screenPoint"/>, with its top edge there.</summary>
-    public void PlaceConfirmButton(Vector2 screenPoint)
+    /// <summary>
+    /// Centres the under-hand buttons (Confirm, or Play selected + Pick up pile) horizontally on
+    /// <paramref name="screenPoint"/>, with their top edge there.
+    /// </summary>
+    public void PlaceHandButtons(Vector2 screenPoint)
+    {
+        Place(_confirm, screenPoint);
+        Place(_playRow, screenPoint);
+    }
+
+    private void Place(Control control, Vector2 screenPoint)
     {
         var viewport = GetViewport().GetVisibleRect().Size;
-        var size = _confirm.Size;
+        var size = control.Size;
         float x = Mathf.Clamp(screenPoint.X - size.X / 2f, 8f, viewport.X - size.X - 8f);
         float y = Mathf.Clamp(screenPoint.Y, 8f, viewport.Y - size.Y - 8f);
-        _confirm.Position = new Vector2(x, y);
+        control.Position = new Vector2(x, y);
     }
 
     /// <summary>Greyed out while disabled; bright once the click is allowed.</summary>
-    private static Button CreateConfirmButton()
+    private static Button CreateHandButton(string text)
     {
         var button = new Button
         {
-            Text = "Confirm face-up cards",
+            Text = text,
             CustomMinimumSize = new Vector2(300f, 52f),
             Disabled = true,
             Visible = false,
@@ -134,13 +150,15 @@ public partial class Hud : CanvasLayer
 
     public void ClearLog() => _log.Clear();
 
-    public void SetButtons(bool play, bool pickUp, bool confirm, bool showConfirm)
+    /// <param name="play">Play selected is clickable.</param>
+    /// <param name="pickUp">Pick up pile is clickable.</param>
+    /// <param name="showPlay">Play selected and Pick up pile are shown under the hand.</param>
+    public void SetButtons(bool play, bool pickUp, bool showPlay, bool confirm, bool showConfirm)
     {
         _play.Disabled = !play;
         _pickUp.Disabled = !pickUp;
+        _playRow.Visible = showPlay && !showConfirm;
         _confirm.Disabled = !confirm;
         _confirm.Visible = showConfirm;
-        _play.Visible = !showConfirm;
-        _pickUp.Visible = !showConfirm;
     }
 }

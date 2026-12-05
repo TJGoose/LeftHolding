@@ -196,9 +196,9 @@ public partial class GameDirector : Node3D
 
     public override void _Process(double delta)
     {
-        // Keep the confirm button just below the hand, even while the camera looks around.
-        if (_engine is { State.Phase: Phase.ChoosingFaceUp })
-            Hud.PlaceConfirmButton(BelowLocalHand());
+        // Keep the Confirm / Play buttons just below the hand, even while the camera looks around.
+        if (_engine is { State.Phase: not Phase.Finished })
+            Hud.PlaceHandButtons(BelowLocalHand());
     }
 
     /// <summary>Screen point a little below the lowest edge of the local player's hand.</summary>
@@ -391,7 +391,7 @@ public partial class GameDirector : Node3D
             Phase.Playing when _waitingForLocal && me.ActiveSource == CardSource.FaceDown =>
                 "Click one of your face-down cards to flip it.",
             Phase.Playing when _waitingForLocal =>
-                "Select cards of the same value (green = playable), then Play. Or pick up the pile.",
+                "Select cards of the same value (green = playable), then Play selected. If nothing is playable, Pick up pile.",
             _ => "",
         };
         Hud.SetHint(hint);
@@ -399,8 +399,10 @@ public partial class GameDirector : Node3D
         bool choosing = _waitingForLocal && state.Phase == Phase.ChoosingFaceUp;
         bool playing = _waitingForLocal && state.Phase == Phase.Playing && state.CurrentSeat == LocalSeat;
         Hud.SetButtons(
-            play: playing && _selected.Count > 0,
+            play: playing && _selected.Count > 0 &&
+                  _engine.Validate(new PlayCards(LocalSeat, _selected.ToArray())) is null,
             pickUp: playing && _engine.Validate(new PickUpPile(LocalSeat)) is null,
+            showPlay: state.Phase == Phase.Playing && !me.IsOut,
             confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
             showConfirm: state.Phase == Phase.ChoosingFaceUp && !me.HasChosenFaceUp);
     }
