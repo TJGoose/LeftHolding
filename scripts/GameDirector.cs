@@ -44,7 +44,7 @@ public partial class GameDirector : Node3D
         Hud.PlayPressed += OnPlayPressed;
         Hud.PickUpPressed += OnPickUpPressed;
         Hud.ConfirmPressed += OnConfirmPressed;
-        Hud.NewGamePressed += players => NewGame(players, NewSeed());
+        Hud.PlayAgainPressed += () => NewGame(_layout.Players, NewSeed());
     }
 
     public static int NewSeed() => (int)(Time.GetTicksUsec() % (ulong)int.MaxValue);
@@ -197,7 +197,7 @@ public partial class GameDirector : Node3D
     public override void _Process(double delta)
     {
         // Keep the Confirm / Play buttons just below the hand, even while the camera looks around.
-        if (_engine is { State.Phase: not Phase.Finished })
+        if (_engine is not null)
             Hud.PlaceHandButtons(BelowLocalHand());
     }
 
@@ -386,8 +386,8 @@ public partial class GameDirector : Node3D
             Phase.ChoosingFaceUp when !me.HasChosenFaceUp =>
                 $"Choose {_engine.Rules.FaceUpCount} cards from your hand to place face-up, then Confirm.",
             Phase.Finished => state.Loser == LocalSeat
-                ? "You were left holding the cards. Press New game to try again."
-                : "You got out! Press New game to play again.",
+                ? "You were left holding the cards. Play again, or head back to the main menu."
+                : "You got out! Play again, or head back to the main menu.",
             Phase.Playing when _waitingForLocal && me.ActiveSource == CardSource.FaceDown =>
                 "Click one of your face-down cards to flip it.",
             Phase.Playing when _waitingForLocal =>
@@ -403,6 +403,7 @@ public partial class GameDirector : Node3D
                   _engine.Validate(new PlayCards(LocalSeat, _selected.ToArray())) is null,
             pickUp: playing && _engine.Validate(new PickUpPile(LocalSeat)) is null,
             showPlay: state.Phase == Phase.Playing && !me.IsOut,
+            showGameOver: state.Phase == Phase.Finished,
             confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
             showConfirm: state.Phase == Phase.ChoosingFaceUp && !me.HasChosenFaceUp);
     }

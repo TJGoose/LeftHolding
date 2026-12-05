@@ -83,5 +83,6 @@ Physical size: **63 × 88 mm** (standard poker), 2 mm thick placeholder.
 | ID | Where | Notes | Status |
 |---|---|---|---|
 | UI-MENU | `scripts/MainMenu.cs` | Title screen. Currently a flat grey background, plain "LEFT HOLDING" text and default Godot buttons (Single Player, Multi Player, Settings). Needs: background (or a 3D menu scene), logo/title art, button style. | ⬜ |
+| UI-SETUP | `scripts/SinglePlayerSetup.cs` | Single-player setup screen (player count 2–6, Start game, Back). Same placeholder look as the menu, shared via `scripts/MenuStyle.cs`. | ⬜ |
 | UI-FONT | `assets/ui/` | Title and body fonts (check the licence allows commercial use). | ⬜ |
 | UI-HUD | `scripts/Hud.cs` | In-game HUD. Currently a debug overlay. | ⬜ |
