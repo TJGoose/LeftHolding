@@ -79,6 +79,7 @@ public partial class GameDirector : Node3D
         }
 
         Hud.ClearLog();
+        Hud.ClearPowerPopups();
         Hud.ClearError();
         Hud.Log($"Seed {seed}");
         LogEvents(events);
@@ -124,7 +125,8 @@ public partial class GameDirector : Node3D
             }
 
             UpdateHud();
-            await Wait(BotThinkSeconds);
+            // Bots wait for any power-card popup to be read, so popups never fall behind the game.
+            await Wait(Math.Max(BotThinkSeconds, Hud.PowerPopupSecondsUntilRead));
             if (generation != _generation)
                 return;
 

@@ -1,23 +1,48 @@
+using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace LeftHolding.Game;
 
 /// <summary>
-/// Short centre-screen notice when a power card (or four of a kind) takes effect: a big title and
-/// one line of detail. Pops in, holds, fades out in under a second so it's gone before the next
-/// player's turn lands. A new popup replaces the current one immediately rather than queueing.
-/// Clicks pass straight through it.
+/// Centre-screen notice when a power card (or four of a kind) takes effect: a big title and one
+/// line of detail. Popups queue and show one after another, each long enough to read.
+/// GameDirector holds bot turns back until the current popup has been read
+/// (<see cref="SecondsUntilRead"/>), so the queue stays in step with the game.
+/// Clicks pass straight through.
 /// </summary>
 public partial class PowerPopup : CenterContainer
 {
-    // Total ≈ 0.95 s. A bot turn is ~1.05 s (GameDirector.BotThinkSeconds + MoveSeconds).
-    private const double PopInSeconds = 0.12;
-    private const double HoldSeconds = 0.45;
-    private const double FadeSeconds = 0.38;
+    private const double PopInSeconds = 0.15;
+    private const double HoldSeconds = 1.4;
+    private const double FadeSeconds = 0.45;
+    private const double TotalSeconds = PopInSeconds + HoldSeconds + FadeSeconds;
 
+    /// <summary>Time from appearing until it starts to fade, i.e. the time it's fully readable.</summary>
+    private const double ReadSeconds = PopInSeconds + HoldSeconds;
+
+    private readonly Queue<(string Title, string Detail)> _queue = new();
     private Label _title = null!;
     private Label _detail = null!;
     private Tween? _tween;
+
+    /// <summary>
+    /// Seconds until every popup currently showing or queued has been fully readable for its hold
+    /// time (fading out doesn't count). Zero when nothing is pending.
+    /// </summary>
+    public double SecondsUntilRead
+    {
+        get
+        {
+            double current = _tween is not null && _tween.IsValid()
+                ? Math.Max(0.0, ReadSeconds - _tween.GetTotalElapsedTime())
+                : 0.0;
+            // Each queued popup waits for the current one to finish fading, then needs its own read time.
+            double queued = _queue.Count == 0 ? 0.0 : (current > 0.0 ? FadeSeconds : 0.0) +
+                                                     (_queue.Count - 1) * TotalSeconds + ReadSeconds;
+            return current + queued;
+        }
+    }
 
     public override void _Ready()
     {
@@ -51,12 +76,36 @@ public partial class PowerPopup : CenterContainer
         column.AddChild(_detail);
     }
 
+    /// <summary>Queues a popup; it shows straight away if nothing else is showing.</summary>
     public void Pop(string title, string detail)
     {
+        _queue.Enqueue((title, detail));
+        if (_tween is null || !_tween.IsValid())
+            ShowNext();
+    }
+
+    /// <summary>Drops everything showing or queued (e.g. new game).</summary>
+    public void Clear()
+    {
+        _queue.Clear();
+        _tween?.Kill();
+        _tween = null;
+        Visible = false;
+    }
+
+    private void ShowNext()
+    {
+        _tween = null;
+        if (_queue.Count == 0)
+        {
+            Visible = false;
+            return;
+        }
+
+        var (title, detail) = _queue.Dequeue();
         _title.Text = title;
         _detail.Text = detail;
 
-        _tween?.Kill();
         Visible = true;
         PivotOffset = Size / 2f;
         Scale = new Vector2(0.7f, 0.7f);
@@ -68,6 +117,6 @@ public partial class PowerPopup : CenterContainer
         _tween.Parallel().TweenProperty(this, "modulate:a", 1f, PopInSeconds);
         _tween.TweenInterval(HoldSeconds);
         _tween.TweenProperty(this, "modulate:a", 0f, FadeSeconds);
-        _tween.TweenCallback(Callable.From(() => { Visible = false; }));
+        _tween.TweenCallback(Callable.From(ShowNext));
     }
 }
