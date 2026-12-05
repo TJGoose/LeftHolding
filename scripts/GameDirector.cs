@@ -194,6 +194,34 @@ public partial class GameDirector : Node3D
             ResumeAfterLocalAction();
     }
 
+    public override void _Process(double delta)
+    {
+        // Keep the confirm button just below the hand, even while the camera looks around.
+        if (_engine is { State.Phase: Phase.ChoosingFaceUp })
+            Hud.PlaceConfirmButton(BelowLocalHand());
+    }
+
+    /// <summary>Screen point a little below the lowest edge of the local player's hand.</summary>
+    private Vector2 BelowLocalHand()
+    {
+        var hand = _engine!.State.Players[LocalSeat].Hand;
+        int count = Math.Max(hand.Count, 1);
+        float lowest = 0f;
+        float sumX = 0f;
+
+        for (int i = 0; i < count; i++)
+        {
+            var card = _layout.LocalHand(LocalSeat, i, count, selected: false);
+            // The near edge of the card (local +Z) is the lowest point on screen.
+            var nearEdge = card * new Vector3(0f, 0f, CardView.Length / 2f);
+            var screen = Camera.UnprojectPosition(nearEdge);
+            lowest = Mathf.Max(lowest, screen.Y);
+            sumX += screen.X;
+        }
+
+        return new Vector2(sumX / count, lowest + 24f);
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
@@ -374,7 +402,7 @@ public partial class GameDirector : Node3D
             play: playing && _selected.Count > 0,
             pickUp: playing && _engine.Validate(new PickUpPile(LocalSeat)) is null,
             confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
-            showConfirm: state.Phase == Phase.ChoosingFaceUp);
+            showConfirm: state.Phase == Phase.ChoosingFaceUp && !me.HasChosenFaceUp);
     }
 
     private void LogEvents(IEnumerable<GameEvent> events)

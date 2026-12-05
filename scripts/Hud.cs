@@ -44,9 +44,6 @@ public partial class Hud : CanvasLayer
         _pickUp.Pressed += () => PickUpPressed?.Invoke();
         buttons.AddChild(_pickUp);
 
-        _confirm = new Button { Text = "Confirm face-up cards" };
-        _confirm.Pressed += () => ConfirmPressed?.Invoke();
-        buttons.AddChild(_confirm);
 
         buttons.AddChild(new Label { Text = "   Players:" });
         _players = new SpinBox { MinValue = 2, MaxValue = 6, Value = 3 };
@@ -66,6 +63,63 @@ public partial class Hud : CanvasLayer
         panel.AddChild(_log);
 
         panel.AddChild(new Label { Text = "Left click: select / flip cards.  Right drag: look around." });
+
+        // Stands on its own under the player's hand during setup; positioned by GameDirector.
+        _confirm = CreateConfirmButton();
+        _confirm.Pressed += () => ConfirmPressed?.Invoke();
+        AddChild(_confirm);
+    }
+
+    /// <summary>Centres the confirm button horizontally on <paramref name="screenPoint"/>, with its top edge there.</summary>
+    public void PlaceConfirmButton(Vector2 screenPoint)
+    {
+        var viewport = GetViewport().GetVisibleRect().Size;
+        var size = _confirm.Size;
+        float x = Mathf.Clamp(screenPoint.X - size.X / 2f, 8f, viewport.X - size.X - 8f);
+        float y = Mathf.Clamp(screenPoint.Y, 8f, viewport.Y - size.Y - 8f);
+        _confirm.Position = new Vector2(x, y);
+    }
+
+    /// <summary>Greyed out while disabled; bright once the click is allowed.</summary>
+    private static Button CreateConfirmButton()
+    {
+        var button = new Button
+        {
+            Text = "Confirm face-up cards",
+            CustomMinimumSize = new Vector2(300f, 52f),
+            Disabled = true,
+            Visible = false,
+        };
+        button.AddThemeFontSizeOverride("font_size", 22);
+
+        var bright = new Color(0.98f, 0.78f, 0.25f);
+        button.AddThemeStyleboxOverride("normal", Box(bright));
+        button.AddThemeStyleboxOverride("hover", Box(bright.Lightened(0.2f)));
+        button.AddThemeStyleboxOverride("pressed", Box(bright.Darkened(0.15f)));
+        button.AddThemeStyleboxOverride("focus", Box(bright, border: Colors.White));
+        button.AddThemeStyleboxOverride("disabled", Box(new Color(0.35f, 0.35f, 0.36f, 0.85f)));
+
+        var dark = new Color(0.1f, 0.1f, 0.1f);
+        button.AddThemeColorOverride("font_color", dark);
+        button.AddThemeColorOverride("font_hover_color", dark);
+        button.AddThemeColorOverride("font_pressed_color", dark);
+        button.AddThemeColorOverride("font_focus_color", dark);
+        button.AddThemeColorOverride("font_disabled_color", new Color(0.6f, 0.6f, 0.6f));
+        return button;
+    }
+
+    private static StyleBoxFlat Box(Color fill, Color? border = null)
+    {
+        var box = new StyleBoxFlat { BgColor = fill };
+        box.SetCornerRadiusAll(8);
+        box.SetContentMarginAll(10f);
+        if (border is { } colour)
+        {
+            box.BorderColor = colour;
+            box.SetBorderWidthAll(2);
+        }
+
+        return box;
     }
 
     public void SetStatus(string text) => _status.Text = text;
