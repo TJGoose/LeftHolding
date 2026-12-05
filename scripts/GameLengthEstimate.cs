@@ -16,14 +16,15 @@ public static class GameLengthEstimate
     private const double BotTurnSeconds = 1.2;
     private const double PlayerTurnSeconds = 4.0;
 
-    private static readonly Dictionary<(int Players, DeckSpec Deck), double> Cache = new();
+    private static readonly Dictionary<(int Players, DeckSpec Deck, int BurnRun), double> Cache = new();
 
-    public static double Minutes(int players, DeckSpec deck)
+    public static double Minutes(int players, RuleSet rules)
     {
-        if (Cache.TryGetValue((players, deck), out double cached))
+        var deck = rules.DeckFor(players);
+        var key = (players, deck, rules.EffectiveSameRankBurnLength(deck));
+        if (Cache.TryGetValue(key, out double cached))
             return cached;
 
-        var rules = RuleSet.Default.WithDeck(deck);
         var turns = new List<int>(Games);
         for (int seed = 0; seed < Games; seed++)
             turns.Add(Simulation.PlayOut(players, 1000 + seed, rules).State.TurnCount);
@@ -33,13 +34,13 @@ public static class GameLengthEstimate
         double secondsPerTurn = ((players - 1) * BotTurnSeconds + PlayerTurnSeconds) / players;
         double minutes = medianTurns * secondsPerTurn / 60.0;
 
-        Cache[(players, deck)] = minutes;
+        Cache[key] = minutes;
         return minutes;
     }
 
-    public static string Describe(int players, DeckSpec deck)
+    public static string Describe(int players, RuleSet rules)
     {
-        int minutes = Math.Max(1, (int)Math.Round(Minutes(players, deck)));
+        int minutes = Math.Max(1, (int)Math.Round(Minutes(players, rules)));
         return $"About {minutes} minute{(minutes == 1 ? "" : "s")} per game";
     }
 }

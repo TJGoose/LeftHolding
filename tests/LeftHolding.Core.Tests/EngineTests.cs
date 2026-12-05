@@ -188,7 +188,7 @@ public class EngineTests
     }
 
     [Fact]
-    public void FourOfAKindAcrossPlayersBurns()
+    public void FourOfAKindAcrossPlayersBurnsWithFourCopyDeck()
     {
         var four = N(4);
         var t = new Table(3).Hand(0, four, N(9)).Hand(1, N(4)).Hand(2, N(5)).Pile(N(4), N(4), N(4));
@@ -197,7 +197,57 @@ public class EngineTests
 
         Assert.Empty(t.State.PlayPile);
         Assert.Equal(0, t.State.CurrentSeat);
-        Assert.Contains(events, e => e is PileBurned { Reason: BurnReason.FourOfAKind, Count: 4 });
+        Assert.Contains(events, e => e is PileBurned { Reason: BurnReason.SameRankRun, Count: 4, RunLength: 4 });
+    }
+
+    [Fact]
+    public void BurnRunDefaultsToCopiesPerRank()
+    {
+        // 4 players: 66-card deck with 5 copies per rank, so four in a row isn't enough.
+        var four = N(4);
+        var t = new Table(4).Hand(0, four, N(9)).Hand(1, N(4)).Hand(2, N(5)).Hand(3, N(6)).Pile(N(4), N(4), N(4));
+
+        t.Play(0, four);
+
+        Assert.Equal(5, t.State.SameRankBurnLength);
+        Assert.Equal(4, t.State.PlayPile.Count);
+        Assert.Equal(1, t.State.CurrentSeat);
+    }
+
+    [Fact]
+    public void FiveInARowBurnsWithFiveCopyDeck()
+    {
+        var four = N(4);
+        var t = new Table(4).Hand(0, four, N(9)).Hand(1, N(4)).Hand(2, N(5)).Hand(3, N(6)).Pile(N(4), N(4), N(4), N(4));
+
+        var events = t.Play(0, four);
+
+        Assert.Empty(t.State.PlayPile);
+        Assert.Contains(events, e => e is PileBurned { Reason: BurnReason.SameRankRun, RunLength: 5 });
+    }
+
+    [Fact]
+    public void BurnRunCanBeShortened()
+    {
+        var rules = RuleSet.Default with { SameRankBurnLength = 3 };
+        var four = N(4);
+        var t = new Table(3, rules).Hand(0, four, N(9)).Hand(1, N(4)).Hand(2, N(5)).Pile(N(4), N(4));
+
+        t.Play(0, four);
+
+        Assert.Empty(t.State.PlayPile);
+    }
+
+    [Fact]
+    public void BurnRunCanBeTurnedOff()
+    {
+        var rules = RuleSet.Default with { SameRankBurnLength = 0 };
+        var four = N(4);
+        var t = new Table(3, rules).Hand(0, four, N(9)).Hand(1, N(4)).Hand(2, N(5)).Pile(N(4), N(4), N(4));
+
+        t.Play(0, four);
+
+        Assert.Equal(4, t.State.PlayPile.Count);
     }
 
     [Fact]
