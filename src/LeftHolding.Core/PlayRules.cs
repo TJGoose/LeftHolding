@@ -25,17 +25,17 @@ public static class PlayRules
     public static bool CanPlayOn(Card card, int pileValue) =>
         card.IsPower || card.Rank!.Value >= pileValue;
 
-    /// <summary>True when the top four cards are number cards of the same rank.</summary>
-    public static bool IsFourOfAKind(IReadOnlyList<Card> pile)
+    /// <summary>True when the top <paramref name="length"/> cards are number cards of the same rank.</summary>
+    public static bool IsSameRankRun(IReadOnlyList<Card> pile, int length)
     {
-        if (pile.Count < 4)
+        if (length < 1 || pile.Count < length)
             return false;
 
         var top = pile[pile.Count - 1];
         if (top.Rank is null)
             return false;
 
-        for (int i = 2; i <= 4; i++)
+        for (int i = 2; i <= length; i++)
         {
             if (pile[pile.Count - i].Rank != top.Rank)
                 return false;

@@ -53,12 +53,20 @@ public sealed class GameState
     {
         Rules = rules;
         Seed = seed;
+        Deck = rules.DeckFor(playerCount);
+        SameRankBurnLength = rules.EffectiveSameRankBurnLength(Deck);
         for (int seat = 0; seat < playerCount; seat++)
             PlayersList.Add(new PlayerState(seat));
     }
 
     public RuleSet Rules { get; }
     public int Seed { get; }
+
+    /// <summary>The deck this game was dealt from.</summary>
+    public DeckSpec Deck { get; }
+
+    /// <summary>Cards of the same rank in a row that burn the pile in this game; 0 = off.</summary>
+    public int SameRankBurnLength { get; }
 
     internal List<PlayerState> PlayersList { get; } = new();
     internal List<Card> DrawPileList { get; } = new();

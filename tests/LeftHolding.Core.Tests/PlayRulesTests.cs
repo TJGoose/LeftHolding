@@ -44,10 +44,22 @@ public class PlayRulesTests
         Assert.True(PlayRules.CanPlayOn(P(power), 10));
 
     [Fact]
-    public void FourOfAKindNeedsFourMatchingOnTop()
+    public void SameRankRunNeedsMatchingCardsOnTop()
     {
-        Assert.True(PlayRules.IsFourOfAKind(new[] { N(2), N(4), N(4), N(4), N(4) }));
-        Assert.False(PlayRules.IsFourOfAKind(new[] { N(4), N(4), N(4) }));
-        Assert.False(PlayRules.IsFourOfAKind(new[] { N(4), N(4), P(PowerKind.SeeThrough), N(4), N(4) }));
+        Assert.True(PlayRules.IsSameRankRun(new[] { N(2), N(4), N(4), N(4), N(4) }, 4));
+        Assert.False(PlayRules.IsSameRankRun(new[] { N(4), N(4), N(4) }, 4));
+        Assert.True(PlayRules.IsSameRankRun(new[] { N(4), N(4), N(4) }, 3));
+        Assert.False(PlayRules.IsSameRankRun(new[] { N(4), N(4), P(PowerKind.SeeThrough), N(4), N(4) }, 4));
+        Assert.False(PlayRules.IsSameRankRun(new[] { N(4), N(4), N(4), N(4) }, 5));
+    }
+
+    [Theory]
+    [InlineData(4, new[] { 0, 4 })]
+    [InlineData(5, new[] { 0, 4, 5 })]
+    [InlineData(6, new[] { 0, 4, 5, 6 })]
+    public void SameRankBurnOptionsAreOffThenFourUpToCopies(int copies, int[] expected)
+    {
+        var deck = new DeckSpec(10, copies, 3);
+        Assert.Equal(expected, RuleSet.SameRankBurnOptions(deck).ToArray());
     }
 }

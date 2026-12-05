@@ -6,9 +6,10 @@ using LeftHolding.Core;
 namespace LeftHolding.Game;
 
 /// <summary>
-/// Shown between Single Player and the table: number of players and deck size.
+/// Shown between Single Player and the table: number of players, deck size and the same-rank burn rule.
 /// The deck starts at the recommended size for the player count and can only be raised, in steps
 /// of the larger recommended decks (RuleSet.DeckOptions). Changing the player count resets it.
+/// The burn rule defaults to the deck's copies per rank (Off, or 4 up to that), and resets with the deck.
 /// Later: bot difficulty, house rules, etc.
 /// </summary>
 public partial class SinglePlayerSetup : Control
@@ -18,28 +19,36 @@ public partial class SinglePlayerSetup : Control
     private int _players = DefaultPlayers;
     private IReadOnlyList<DeckSpec> _deckOptions = Array.Empty<DeckSpec>();
     private int _deckIndex;
+    private IReadOnlyList<int> _burnOptions = Array.Empty<int>();
+    private int _burnIndex;
 
     private Label _playersSummary = null!;
     private Label _deckCount = null!;
     private Label _deckNote = null!;
-    private Label _deckContents = null!;
-    private Label _estimate = null!;
     private Button _fewerCards = null!;
     private Button _moreCards = null!;
+    private Label _burnValue = null!;
+    private Label _burnNote = null!;
+    private Button _shorterRun = null!;
+    private Button _longerRun = null!;
 
-    /// <summary>Raised with the chosen player count and deck when Start game is pressed.</summary>
-    public event Action<int, DeckSpec>? StartPressed;
+    /// <summary>Raised with the chosen player count and rules when Start game is pressed.</summary>
+    public event Action<int, RuleSet>? StartPressed;
 
     public event Action? BackPressed;
 
     private DeckSpec Deck => _deckOptions[_deckIndex];
+
+    private int BurnRun => _burnOptions[_burnIndex];
+
+    private RuleSet Rules => RuleSet.Default.WithDeck(Deck) with { SameRankBurnLength = BurnRun };
 
     public override void _Ready()
     {
         var column = MenuStyle.BuildScreen(this);
 
         column.AddChild(MenuStyle.Title("SINGLE PLAYER", 72));
-        column.AddChild(MenuStyle.Gap(32f));
+        column.AddChild(MenuStyle.Gap(20f));
 
         // ---- players ----
         column.AddChild(MenuStyle.Caption("Players at the table"));
@@ -68,7 +77,7 @@ public partial class SinglePlayerSetup : Control
 
         _playersSummary = MenuStyle.Caption("", 20);
         column.AddChild(_playersSummary);
-        column.AddChild(MenuStyle.Gap(24f));
+        column.AddChild(MenuStyle.Gap(16f));
 
         // ---- deck ----
         column.AddChild(MenuStyle.Caption("Cards in deck"));
@@ -96,16 +105,40 @@ public partial class SinglePlayerSetup : Control
 
         _deckNote = MenuStyle.Caption("", 20);
         column.AddChild(_deckNote);
-        _deckContents = MenuStyle.Caption("", 18);
-        column.AddChild(_deckContents);
-        _estimate = MenuStyle.Caption("", 18);
-        column.AddChild(_estimate);
+        column.AddChild(MenuStyle.Gap(16f));
 
-        column.AddChild(MenuStyle.Gap(32f));
+        // ---- same-rank burn ----
+        column.AddChild(MenuStyle.Caption("Burn the pile on"));
+
+        var burnRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        burnRow.AddThemeConstantOverride("separation", 12);
+        column.AddChild(burnRow);
+
+        _shorterRun = StepButton("-");
+        _shorterRun.Pressed += () => StepBurn(-1);
+        burnRow.AddChild(_shorterRun);
+
+        _burnValue = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            CustomMinimumSize = new Vector2(220f, 56f),
+        };
+        _burnValue.AddThemeFontSizeOverride("font_size", 32);
+        burnRow.AddChild(_burnValue);
+
+        _longerRun = StepButton("+");
+        _longerRun.Pressed += () => StepBurn(+1);
+        burnRow.AddChild(_longerRun);
+
+        _burnNote = MenuStyle.Caption("", 18);
+        column.AddChild(_burnNote);
+
+        column.AddChild(MenuStyle.Gap(24f));
 
         // ---- start / back ----
         var start = MenuStyle.MenuButton("Start game");
-        start.Pressed += () => StartPressed?.Invoke(_players, Deck);
+        start.Pressed += () => StartPressed?.Invoke(_players, Rules);
         column.AddChild(start);
 
         var back = MenuStyle.MenuButton("Back");
@@ -143,6 +176,12 @@ public partial class SinglePlayerSetup : Control
         RefreshDeck();
     }
 
+    private void StepBurn(int step)
+    {
+        _burnIndex = Math.Clamp(_burnIndex + step, 0, _burnOptions.Count - 1);
+        RefreshBurn();
+    }
+
     private void RefreshDeck()
     {
         var deck = Deck;
@@ -150,12 +189,28 @@ public partial class SinglePlayerSetup : Control
 
         _deckCount.Text = deck.Size.ToString();
         _deckNote.Text = extra == 0 ? "(recommended)" : $"(+{extra} over recommended)";
-        _deckContents.Text =
-            $"Numbers 1-{deck.Ranks}, {deck.CopiesPerRank} of each  +  {deck.EachPower} of each power card";
-        _estimate.Text = GameLengthEstimate.Describe(_players, deck);
 
         _fewerCards.Disabled = _deckIndex == 0;
         _moreCards.Disabled = _deckIndex == _deckOptions.Count - 1;
+
+        // New deck: burn rule back to its recommended value (all copies of a rank in a row).
+        _burnOptions = RuleSet.SameRankBurnOptions(deck);
+        _burnIndex = _burnOptions.Count - 1;
+        RefreshBurn();
+    }
+
+    private void RefreshBurn()
+    {
+        int run = BurnRun;
+        bool recommended = _burnIndex == _burnOptions.Count - 1;
+
+        _burnValue.Text = run == 0 ? "Off" : $"{run} of a kind";
+        _burnNote.Text = run == 0
+            ? "Only Burn cards clear the pile"
+            : $"{run} of the same number in a row burns the pile" + (recommended ? "  (recommended)" : "");
+
+        _shorterRun.Disabled = _burnIndex == 0;
+        _longerRun.Disabled = recommended;
     }
 
     private static Button StepButton(string text)

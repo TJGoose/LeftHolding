@@ -29,9 +29,9 @@ public partial class Main : Node
         SwitchTo(setup);
     }
 
-    private void StartSinglePlayer(int players, DeckSpec deck)
+    private void StartSinglePlayer(int players, RuleSet rules)
     {
-        var table = new GameTable { Players = players, Rules = RuleSet.Default.WithDeck(deck) };
+        var table = new GameTable { Players = players, Rules = rules };
         table.QuitToMenuRequested += ShowMainMenu;
         SwitchTo(table);
     }

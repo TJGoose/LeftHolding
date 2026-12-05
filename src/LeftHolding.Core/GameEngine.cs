@@ -247,9 +247,9 @@ public sealed class GameEngine
             BurnPile(player.Seat, BurnReason.BurnCard, ev);
             extraTurn = Rules.BurnGivesAnotherTurn;
         }
-        else if (Rules.FourOfAKindBurns && PlayRules.IsFourOfAKind(State.PlayPileList))
+        else if (State.SameRankBurnLength > 0 && PlayRules.IsSameRankRun(State.PlayPileList, State.SameRankBurnLength))
         {
-            BurnPile(player.Seat, BurnReason.FourOfAKind, ev);
+            BurnPile(player.Seat, BurnReason.SameRankRun, ev, State.SameRankBurnLength);
             extraTurn = Rules.BurnGivesAnotherTurn;
         }
         else if (face.Power == PowerKind.Reverse)
@@ -286,12 +286,12 @@ public sealed class GameEngine
         }
     }
 
-    private void BurnPile(int seat, BurnReason reason, List<GameEvent> ev)
+    private void BurnPile(int seat, BurnReason reason, List<GameEvent> ev, int runLength = 0)
     {
         int count = State.PlayPileList.Count;
         State.BurnPileList.AddRange(State.PlayPileList);
         State.PlayPileList.Clear();
-        ev.Add(new PileBurned(seat, reason, count));
+        ev.Add(new PileBurned(seat, reason, count, runLength));
     }
 
     private void Refill(PlayerState player, List<GameEvent> ev)

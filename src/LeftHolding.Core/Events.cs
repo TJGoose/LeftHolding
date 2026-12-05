@@ -3,7 +3,9 @@ namespace LeftHolding.Core;
 public enum BurnReason
 {
     BurnCard,
-    FourOfAKind,
+
+    /// <summary>Enough cards of the same rank in a row (see RuleSet.SameRankBurnLength).</summary>
+    SameRankRun,
 }
 
 /// <summary>
@@ -37,7 +39,8 @@ public sealed record FaceDownRevealed(int Seat, int Index, Card Card) : GameEven
 
 public sealed record PilePickedUp(int Seat, IReadOnlyList<Card> Cards) : GameEvent;
 
-public sealed record PileBurned(int Seat, BurnReason Reason, int Count) : GameEvent;
+/// <param name="RunLength">For <see cref="BurnReason.SameRankRun"/>: how many in a row triggered it; otherwise 0.</param>
+public sealed record PileBurned(int Seat, BurnReason Reason, int Count, int RunLength = 0) : GameEvent;
 
 public sealed record DirectionReversed(int NewDirection) : GameEvent;
 

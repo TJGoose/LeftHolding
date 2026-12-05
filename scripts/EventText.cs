@@ -22,9 +22,9 @@ public static class EventText
         bool extraTurn = events.OfType<ExtraTurn>().Any();
         bool finished = played is not null && events.OfType<PlayerFinished>().Any(f => f.Seat == played.Seat);
 
-        if (burned is { Reason: BurnReason.FourOfAKind })
+        if (burned is { Reason: BurnReason.SameRankRun })
         {
-            return ("FOUR OF A KIND",
+            return ($"{CountWord(burned.RunLength).ToUpperInvariant()} OF A KIND",
                 extraTurn ? $"Pile burned. {GoesAgain(burned.Seat)}" : "Pile burned");
         }
 
@@ -50,6 +50,17 @@ public static class EventText
         };
     }
 
+    private static string CountWord(int n) => n switch
+    {
+        3 => "Three",
+        4 => "Four",
+        5 => "Five",
+        6 => "Six",
+        7 => "Seven",
+        8 => "Eight",
+        _ => n.ToString(),
+    };
+
     /// <summary>Returns null for events not worth logging.</summary>
     public static string? Describe(GameEvent e, int localSeat)
     {
@@ -64,7 +75,7 @@ public static class EventText
             CardsPlayed c => $"{Who(c.Seat)} played {Cards(c.Cards)}{(c.From == CardSource.FaceDown ? " (blind)" : "")}.",
             FaceDownRevealed r => $"{Who(r.Seat)} flipped a {r.Card}.",
             PilePickedUp p => $"{Who(p.Seat)} picked up {p.Cards.Count} cards.",
-            PileBurned { Reason: BurnReason.FourOfAKind } b => $"Four of a kind! {b.Count} cards burned.",
+            PileBurned { Reason: BurnReason.SameRankRun } b => $"{CountWord(b.RunLength)} of a kind! {b.Count} cards burned.",
             PileBurned b => $"Burn! {b.Count} cards gone.",
             DirectionReversed => "Direction reversed.",
             ExtraTurn x => $"{Who(x.Seat)} {(x.Seat == localSeat ? "go" : "goes")} again.",
