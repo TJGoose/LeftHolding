@@ -391,7 +391,7 @@ public partial class GameDirector : Node3D
             Phase.Playing when _waitingForLocal && me.ActiveSource == CardSource.FaceDown =>
                 "Click one of your face-down cards to flip it.",
             Phase.Playing when _waitingForLocal =>
-                "Select cards of the same value (green = playable), then Play. Or pick up the pile.",
+                "Select cards of the same value (green = playable), then Play selected. If nothing is playable, Pick up pile.",
             _ => "",
         };
         Hud.SetHint(hint);
@@ -401,8 +401,8 @@ public partial class GameDirector : Node3D
         Hud.SetButtons(
             play: playing && _selected.Count > 0 &&
                   _engine.Validate(new PlayCards(LocalSeat, _selected.ToArray())) is null,
-            showPlay: state.Phase == Phase.Playing && !me.IsOut,
             pickUp: playing && _engine.Validate(new PickUpPile(LocalSeat)) is null,
+            showPlay: state.Phase == Phase.Playing && !me.IsOut,
             confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
             showConfirm: state.Phase == Phase.ChoosingFaceUp && !me.HasChosenFaceUp);
     }

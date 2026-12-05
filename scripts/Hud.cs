@@ -10,6 +10,7 @@ public partial class Hud : CanvasLayer
     private Label _hint = null!;
     private Label _error = null!;
     private RichTextLabel _log = null!;
+    private HBoxContainer _playRow = null!;
     private Button _play = null!;
     private Button _pickUp = null!;
     private Button _confirm = null!;
@@ -35,10 +36,6 @@ public partial class Hud : CanvasLayer
 
         var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         panel.AddChild(buttons);
-
-        _pickUp = new Button { Text = "Pick up pile" };
-        _pickUp.Pressed += () => PickUpPressed?.Invoke();
-        buttons.AddChild(_pickUp);
 
 
         buttons.AddChild(new Label { Text = "   Players:" });
@@ -66,28 +63,37 @@ public partial class Hud : CanvasLayer
         _confirm.Pressed += () => ConfirmPressed?.Invoke();
         AddChild(_confirm);
 
+        // During play: Play selected and Pick up pile side by side.
+        _playRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _playRow.AddThemeConstantOverride("separation", 16);
+        AddChild(_playRow);
+
         _play = CreateHandButton("Play selected");
         _play.Pressed += () => PlayPressed?.Invoke();
-        AddChild(_play);
+        _playRow.AddChild(_play);
+
+        _pickUp = CreateHandButton("Pick up pile");
+        _pickUp.Pressed += () => PickUpPressed?.Invoke();
+        _playRow.AddChild(_pickUp);
     }
 
     /// <summary>
-    /// Centres the under-hand buttons (Confirm / Play selected) horizontally on
+    /// Centres the under-hand buttons (Confirm, or Play selected + Pick up pile) horizontally on
     /// <paramref name="screenPoint"/>, with their top edge there.
     /// </summary>
     public void PlaceHandButtons(Vector2 screenPoint)
     {
         Place(_confirm, screenPoint);
-        Place(_play, screenPoint);
+        Place(_playRow, screenPoint);
     }
 
-    private void Place(Button button, Vector2 screenPoint)
+    private void Place(Control control, Vector2 screenPoint)
     {
         var viewport = GetViewport().GetVisibleRect().Size;
-        var size = button.Size;
+        var size = control.Size;
         float x = Mathf.Clamp(screenPoint.X - size.X / 2f, 8f, viewport.X - size.X - 8f);
         float y = Mathf.Clamp(screenPoint.Y, 8f, viewport.Y - size.Y - 8f);
-        button.Position = new Vector2(x, y);
+        control.Position = new Vector2(x, y);
     }
 
     /// <summary>Greyed out while disabled; bright once the click is allowed.</summary>
@@ -145,13 +151,13 @@ public partial class Hud : CanvasLayer
     public void ClearLog() => _log.Clear();
 
     /// <param name="play">Play selected is clickable.</param>
-    /// <param name="showPlay">Play selected is shown under the hand.</param>
-    public void SetButtons(bool play, bool showPlay, bool pickUp, bool confirm, bool showConfirm)
+    /// <param name="pickUp">Pick up pile is clickable.</param>
+    /// <param name="showPlay">Play selected and Pick up pile are shown under the hand.</param>
+    public void SetButtons(bool play, bool pickUp, bool showPlay, bool confirm, bool showConfirm)
     {
         _play.Disabled = !play;
-        _play.Visible = showPlay && !showConfirm;
         _pickUp.Disabled = !pickUp;
-        _pickUp.Visible = !showConfirm;
+        _playRow.Visible = showPlay && !showConfirm;
         _confirm.Disabled = !confirm;
         _confirm.Visible = showConfirm;
     }
