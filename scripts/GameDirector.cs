@@ -66,7 +66,7 @@ public partial class GameDirector : Node3D
         _waitingForLocal = false;
 
         _layout = new TableLayout(players);
-        Camera.SitAt(_layout.CameraPosition, _layout.CameraRestPitch);
+        Camera.SitAt(_layout.CameraPosition, _layout.CameraRestPitch, _layout.OverheadCamera);
         _engine = GameEngine.Start(players, seed, RuleSet.Default, out var events);
         _bots = Enumerable.Range(0, players).Select(i => (IBot)new SimpleBot(unchecked(seed + i))).ToArray();
 

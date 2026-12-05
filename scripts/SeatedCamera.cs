@@ -2,42 +2,82 @@ using Godot;
 
 namespace LeftHolding.Game;
 
-/// <summary>First-person seated camera at seat 0. Hold right mouse to look around (clamped).</summary>
+/// <summary>
+/// The local player's camera. Two views:
+/// - Seated (default): first person at seat 0. Hold right mouse to look around (clamped).
+/// - Overhead: looking down on the whole table, your seat at the bottom of the screen.
+/// Tab (<see cref="InputActions.ToggleOverhead"/>) switches between them with a short glide.
+///
+/// The overhead view can't reveal anything: hidden cards (opponents' hands, face-down cards,
+/// draw and burn piles) are rendered with blank faces, so there is nothing to see from any angle.
+/// </summary>
 public partial class SeatedCamera : Camera3D
 {
     private const float Sensitivity = 0.004f;
     private const float MaxYaw = 1.0f;
     private const float MinPitch = -1.1f;
     private const float MaxPitch = 0.25f;
+    private const double GlideSeconds = 0.45;
+
     private float _yaw;
     private float _pitch = -0.62f;
+    private Vector3 _seatPosition = new(0f, 1.22f, 1.12f);
+    private Transform3D _overheadTransform = Transform3D.Identity;
+    private Tween? _glide;
+
+    public bool IsOverhead { get; private set; }
 
     public override void _Ready()
     {
         Current = true;
         Fov = 60f;
-        Position = new Vector3(0f, 1.22f, 1.12f);
-        ApplyRotation();
+        Transform = SeatedTransform();
     }
 
-    /// <summary>Moves the camera to the seat for the current table size and resets the view.</summary>
-    public void SitAt(Vector3 position, float restPitch)
+    /// <summary>Sets both views for the current table size and returns to the seated view.</summary>
+    public void SitAt(Vector3 seatPosition, float restPitch, Transform3D overhead)
     {
-        Position = position;
+        _glide?.Kill();
+        _seatPosition = seatPosition;
+        _overheadTransform = overhead;
         _yaw = 0f;
         _pitch = restPitch;
-        ApplyRotation();
+        IsOverhead = false;
+        Transform = SeatedTransform();
+    }
+
+    public void SetOverhead(bool overhead)
+    {
+        if (IsOverhead == overhead)
+            return;
+
+        IsOverhead = overhead;
+        _glide?.Kill();
+        _glide = CreateTween();
+        _glide.TweenProperty(this, "transform", overhead ? _overheadTransform : SeatedTransform(), GlideSeconds)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.InOut);
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
+        if (@event.IsActionPressed(InputActions.ToggleOverhead))
         {
+            GetViewport().SetInputAsHandled();
+            SetOverhead(!IsOverhead);
+            return;
+        }
+
+        // Look-around only applies to the seated view.
+        if (!IsOverhead && @event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
+        {
+            _glide?.Kill();
             _yaw = Mathf.Clamp(_yaw - motion.Relative.X * Sensitivity, -MaxYaw, MaxYaw);
             _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * Sensitivity, MinPitch, MaxPitch);
-            ApplyRotation();
+            Transform = SeatedTransform();
         }
     }
 
-    private void ApplyRotation() => Rotation = new Vector3(_pitch, _yaw, 0f);
+    private Transform3D SeatedTransform() =>
+        new(Basis.FromEuler(new Vector3(_pitch, _yaw, 0f)), _seatPosition);
 }

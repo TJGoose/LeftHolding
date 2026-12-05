@@ -54,6 +54,24 @@ public sealed class TableLayout
     /// <summary>Seated eye position for the local player (seat 0).</summary>
     public Vector3 CameraPosition => new(0f, EyeHeight, EdgeRadius + 0.22f);
 
+    /// <summary>
+    /// Overhead view: high above the table looking (almost) straight down, your seat at the bottom
+    /// of the screen. A slight tilt keeps it from feeling flat. Height fits the whole table top plus
+    /// a margin inside the camera's 60° vertical field of view.
+    /// </summary>
+    public Transform3D OverheadCamera
+    {
+        get
+        {
+            float tilt = Mathf.DegToRad(8f);
+            float halfFov = Mathf.DegToRad(30f);
+            float height = (TableRadius + 0.2f) / Mathf.Tan(halfFov);
+            var position = new Vector3(0f, TableTop + height, height * Mathf.Tan(tilt));
+            var basis = Basis.FromEuler(new Vector3(-(Mathf.Pi / 2f - tilt), 0f, 0f));
+            return new Transform3D(basis, position);
+        }
+    }
+
     /// <summary>Resting downward pitch (radians, negative = down): aims a little below the table centre.</summary>
     public float CameraRestPitch => -(Mathf.Atan((EyeHeight - TableTop) / CameraPosition.Z) + 0.22f);
 

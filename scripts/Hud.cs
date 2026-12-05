@@ -45,7 +45,7 @@ public partial class Hud : CanvasLayer
         };
         panel.AddChild(_log);
 
-        panel.AddChild(new Label { Text = "Left click: select / flip cards.  Space: raise / lower hand.  Right drag: look around.  Esc: quit." });
+        panel.AddChild(new Label { Text = "Left click: select / flip cards.  Space: raise / lower hand.  Tab: overhead view.  Right drag: look around.  Esc: quit." });
 
         // These stand on their own under the player's hand (same spot; only one shows at a time).
         // Positioned by GameDirector.
