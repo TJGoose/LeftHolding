@@ -42,7 +42,9 @@ public partial class GameTable : Node3D
         });
 
         AddChild(Placeholder.Spawn(AssetManifest.Room));
-        AddChild(Placeholder.Spawn(AssetManifest.Table));
+        // Table size is set from the player count chosen on the setup screen, and stays for this game.
+        float tableScale = TableLayout.RadiusFor(Players) * 2f / TableLayout.AuthoredTableDiameter;
+        AddChild(Placeholder.Spawn(AssetManifest.Table, scale: new Vector3(tableScale, 1f, tableScale)));
 
         var lamp = Placeholder.Spawn(AssetManifest.Lamp);
         lamp.Position = new Vector3(0f, 1.9f, 0f);

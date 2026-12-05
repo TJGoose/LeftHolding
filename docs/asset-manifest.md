@@ -22,15 +22,15 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 | ID | Path | Placeholder size (W×H×D) | Notes | Status |
 |---|---|---|---|---|
 | ENV-ROOM | `assets/environment/room.glb` | 8 × 0.02 × 8 | Floor/walls. Origin at floor centre, under the table. | ⬜ |
-| ENV-TABLE | `assets/environment/table.glb` | Ø1.9, 0.75 high (cylinder) | Round table. **Playing surface must be at y = 0.75**, radius ≥ 0.95. Origin at floor centre. Card layout code assumes these numbers (`TableLayout.TableTop`). | ⬜ |
+| ENV-TABLE | `assets/environment/table.glb` | Ø1.9, 0.75 high (cylinder) | Round table. **Author it at Ø1.9 m with the playing surface at y = 0.75.** Origin at floor centre. At runtime it's scaled in X/Z only, by player count: 2p Ø1.3, 3p Ø1.4, 4p Ø1.6, 5p Ø1.8, 6p Ø1.9 (`TableLayout.RadiusFor`). Keep details that would look wrong stretched (e.g. a central pedestal) roughly round, or we can switch to one model per size later. | ⬜ |
 | ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | Hangs over table centre. Origin at bottom of shade; placed at y = 1.9. The light itself is an OmniLight3D in `Main.cs`. | ⬜ |
-| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | One per seat at 1.35 m from centre. Origin at floor centre, front +Z. | ⬜ |
+| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | One per seat, 0.4 m beyond the table edge. Origin at floor centre, front +Z. | ⬜ |
 
 ## Characters
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| CHAR-OPPONENT | `assets/characters/opponent.glb` | 0.5 × 1.25 × 0.4 | Seated opponent, placed 1.2 m from centre (2–5 of them). Origin at floor between feet, front +Z toward table. Needs a Skeleton3D + AnimationPlayer. | ⬜ |
+| CHAR-OPPONENT | `assets/characters/opponent.glb` | 0.5 × 1.25 × 0.4 | Seated opponent, placed 0.25 m beyond the table edge (1–5 of them). Origin at floor between feet, front +Z toward table. Needs a Skeleton3D + AnimationPlayer. | ⬜ |
 
 Animations needed for CHAR-OPPONENT (names matter, code will call them):
 

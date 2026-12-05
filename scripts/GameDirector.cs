@@ -66,6 +66,7 @@ public partial class GameDirector : Node3D
         _waitingForLocal = false;
 
         _layout = new TableLayout(players);
+        Camera.SitAt(_layout.CameraPosition, _layout.CameraRestPitch);
         _engine = GameEngine.Start(players, seed, RuleSet.Default, out var events);
         _bots = Enumerable.Range(0, players).Select(i => (IBot)new SimpleBot(unchecked(seed + i))).ToArray();
 
@@ -333,7 +334,7 @@ public partial class GameDirector : Node3D
         {
             var chair = Placeholder.Spawn(AssetManifest.Chair, seat == LocalSeat ? "your seat" : $"seat {seat}");
             AddChild(chair);
-            chair.GlobalTransform = _layout.SeatProp(seat, 1.35f);
+            chair.GlobalTransform = _layout.SeatProp(seat, _layout.ChairRadius);
             _seatProps.Add(chair);
 
             if (seat == LocalSeat)
@@ -341,7 +342,7 @@ public partial class GameDirector : Node3D
 
             var opponent = Placeholder.Spawn(AssetManifest.Opponent, $"seat {seat}");
             AddChild(opponent);
-            opponent.GlobalTransform = _layout.SeatProp(seat, 1.2f);
+            opponent.GlobalTransform = _layout.SeatProp(seat, _layout.CharacterRadius);
             _seatProps.Add(opponent);
         }
     }
