@@ -126,11 +126,20 @@ public partial class GameDirector : Node3D
             int seat = state.CurrentSeat;
             Submit(_bots[seat].ChooseAction(engine.ViewFor(seat)));
             await Wait(MoveSeconds);
+            if (generation != _generation)
+                return;
         }
     }
 
+    /// <summary>Waits in game time: the timer stops while the game is paused.</summary>
     private async Task Wait(double seconds) =>
-        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        await ToSignal(GetTree().CreateTimer(seconds, processAlways: false), SceneTreeTimer.SignalName.Timeout);
+
+    public override void _ExitTree()
+    {
+        // Stop any running turn loop; it checks the generation after every await.
+        _generation++;
+    }
 
     private bool Submit(GameAction action)
     {

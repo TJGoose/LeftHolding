@@ -16,7 +16,12 @@ public partial class Main : Node
         SwitchTo(menu);
     }
 
-    private void StartSinglePlayer() => SwitchTo(new GameTable { Players = 3 });
+    private void StartSinglePlayer()
+    {
+        var table = new GameTable { Players = 3 };
+        table.QuitToMenuRequested += ShowMainMenu;
+        SwitchTo(table);
+    }
 
     private void SwitchTo(Node screen)
     {

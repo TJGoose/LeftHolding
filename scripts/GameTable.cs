@@ -1,12 +1,22 @@
+using System;
 using Godot;
 
 namespace LeftHolding.Game;
 
-/// <summary>The 3D table scene: room, table, lights, camera, HUD and game director. Built in code.</summary>
+/// <summary>
+/// The 3D table scene: room, table, lights, camera, HUD and game director. Built in code.
+/// Escape asks "Are you sure you want to quit?" and, on Yes, raises <see cref="QuitToMenuRequested"/>.
+/// The game is paused while the question is open.
+/// </summary>
 public partial class GameTable : Node3D
 {
+    private ConfirmationDialog _quitDialog = null!;
+
     /// <summary>Number of players for the first game. Set before adding to the tree.</summary>
     public int Players { get; set; } = 3;
+
+    /// <summary>Raised when the player confirms they want to leave the game.</summary>
+    public event Action? QuitToMenuRequested;
 
     public override void _Ready()
     {
@@ -47,5 +57,39 @@ public partial class GameTable : Node3D
         var director = new GameDirector { Camera = camera, Hud = hud };
         AddChild(director);
         director.NewGame(Players, GameDirector.NewSeed());
+
+        _quitDialog = new ConfirmationDialog
+        {
+            Title = "Quit",
+            DialogText = "Are you sure you want to quit?",
+            OkButtonText = "Yes",
+            CancelButtonText = "No",
+            ProcessMode = ProcessModeEnum.Always, // keeps working while the game is paused
+        };
+        _quitDialog.Confirmed += OnQuitConfirmed;
+        _quitDialog.Canceled += () => GetTree().Paused = false;
+        AddChild(_quitDialog);
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (!@event.IsActionPressed("ui_cancel") || _quitDialog.Visible)
+            return;
+
+        GetViewport().SetInputAsHandled();
+        GetTree().Paused = true;
+        _quitDialog.PopupCentered();
+    }
+
+    public override void _ExitTree()
+    {
+        // Never leave the tree paused behind us (e.g. the menu would stop responding).
+        GetTree().Paused = false;
+    }
+
+    private void OnQuitConfirmed()
+    {
+        GetTree().Paused = false;
+        QuitToMenuRequested?.Invoke();
     }
 }
