@@ -61,6 +61,7 @@ public partial class Hud : CanvasLayer
         // Positioned by GameDirector.
         _confirm = CreateHandButton("Confirm face-up cards");
         _confirm.Pressed += () => ConfirmPressed?.Invoke();
+        _confirm.Visible = false;
         AddChild(_confirm);
 
         // During play: Play selected and Pick up pile side by side.
@@ -104,7 +105,6 @@ public partial class Hud : CanvasLayer
             Text = text,
             CustomMinimumSize = new Vector2(300f, 52f),
             Disabled = true,
-            Visible = false,
         };
         button.AddThemeFontSizeOverride("font_size", 22);
 
