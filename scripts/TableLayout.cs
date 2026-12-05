@@ -5,19 +5,57 @@ namespace LeftHolding.Game;
 /// <summary>
 /// Where everything sits on the table, for 2-6 players. Seat 0 is the local player at +Z.
 /// Each seat has a local frame: origin on the table edge, -Z pointing at the table centre, +X to the seat's right.
+/// The table size depends on the player count (fewer players = smaller table, so the middle is closer).
+/// It's fixed for the whole game; players getting out doesn't change it.
 /// </summary>
 public sealed class TableLayout
 {
     public const float TableTop = 0.75f;
-    private const float EdgeRadius = 0.9f;
+
+    /// <summary>Diameter the table model is authored at; it's scaled in X/Z to <see cref="TableDiameter"/>.</summary>
+    public const float AuthoredTableDiameter = 1.9f;
+
     private const float CardY = CardView.Thickness / 2f;
+    private const float EyeHeight = 1.22f;
 
     private static readonly Basis FaceUpBasis = Basis.Identity;
     private static readonly Basis FaceDownBasis = new(Vector3.Forward, Mathf.Pi);
 
-    public TableLayout(int players) => Players = players;
+    public TableLayout(int players)
+    {
+        Players = players;
+        TableRadius = RadiusFor(players);
+    }
 
     public int Players { get; }
+
+    /// <summary>Radius of the table top in metres.</summary>
+    public float TableRadius { get; }
+
+    public float TableDiameter => TableRadius * 2f;
+
+    /// <summary>Where each seat's cards start: just inside the table edge.</summary>
+    private float EdgeRadius => TableRadius - 0.05f;
+
+    public float CharacterRadius => TableRadius + 0.25f;
+
+    public float ChairRadius => TableRadius + 0.4f;
+
+    /// <summary>Table radius per player count. Tuned so seats' card rows don't overlap the piles.</summary>
+    public static float RadiusFor(int players) => players switch
+    {
+        <= 2 => 0.65f,
+        3 => 0.7f,
+        4 => 0.8f,
+        5 => 0.9f,
+        _ => 0.95f,
+    };
+
+    /// <summary>Seated eye position for the local player (seat 0).</summary>
+    public Vector3 CameraPosition => new(0f, EyeHeight, EdgeRadius + 0.22f);
+
+    /// <summary>Resting downward pitch (radians, negative = down): aims a little below the table centre.</summary>
+    public float CameraRestPitch => -(Mathf.Atan((EyeHeight - TableTop) / CameraPosition.Z) + 0.22f);
 
     public float SeatAngle(int seat) => Mathf.Tau * seat / Players;
 

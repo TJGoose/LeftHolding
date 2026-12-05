@@ -14,17 +14,19 @@ public static class Placeholder
     };
 
     /// <param name="note">Extra line for the label, e.g. "seat 3".</param>
-    public static Node3D Spawn(AssetSpec spec, string? note = null)
+    /// <param name="scale">Scales the model (real or placeholder) but not the label.</param>
+    public static Node3D Spawn(AssetSpec spec, string? note = null, Vector3? scale = null)
     {
+        var root = new Node3D { Name = spec.Id };
+
         if (ResourceLoader.Exists(spec.Path))
         {
-            var scene = GD.Load<PackedScene>(spec.Path);
-            var real = scene.Instantiate<Node3D>();
-            real.Name = spec.Id;
-            return real;
+            var real = GD.Load<PackedScene>(spec.Path).Instantiate<Node3D>();
+            real.Scale = scale ?? Vector3.One;
+            root.AddChild(real);
+            return root;
         }
 
-        var root = new Node3D { Name = spec.Id };
         var size = spec.PlaceholderSize;
 
         Mesh mesh = spec.Round
@@ -36,6 +38,7 @@ public static class Placeholder
             Mesh = mesh,
             MaterialOverride = Grey,
             Position = new Vector3(0f, size.Y / 2f, 0f),
+            Scale = scale ?? Vector3.One,
         });
 
         string text = $"[{spec.Id}]\n{spec.Description}";
