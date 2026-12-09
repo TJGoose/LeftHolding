@@ -22,11 +22,15 @@ Solo developer (software + CGI background). He makes **all** art and audio himse
 
 ## Workflow
 
-- Always start from the latest `main`: `git fetch origin main` then branch from it. One branch per feature.
-- Push the branch and give the developer the compare link
-  (`https://github.com/TJGoose/LeftHolding/compare/main...<branch>`); he opens and merges the PR.
-  (`gh` is usually not authenticated in Claude's environment.) If he asks for changes to an
-  unmerged branch, commit to that same branch.
+**Developer preference: every change goes in a pull request on a new branch made from the latest
+`main`, and he gets a link to it.** Never commit straight to `main`.
+
+- Start from the latest `main`: `git fetch origin main`, then branch from it. One branch per feature.
+- Push the branch and give him the link: open the PR with `gh pr create` if it's authenticated and
+  send its URL; otherwise send the compare link
+  (`https://github.com/TJGoose/LeftHolding/compare/main...<branch>`) for him to open it. He merges.
+- If he asks for changes to a branch that isn't merged yet, commit to that same branch (same PR).
+  If it was merged in the meantime, put the change on a fresh branch from `main`.
 - Claude's cloud environment usually has **no .NET SDK or Godot and no network for installs**, so code
   can't be compiled or run there. Write carefully, say it's unbuilt, and ask for compiler errors or
   screenshots. The developer builds in Rider / Godot on Windows.
