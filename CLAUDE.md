@@ -80,7 +80,8 @@ the deck proposal and the Python balancing sim.
 - Hand refills to 3 while the draw pile lasts; then face-up cards; then face-down cards blind.
 - Deck per players: 52 (2–3), 66 (4), 76 (5), 80 (6); can be raised on the setup screen, never lowered.
 - The bomb is presentation only: it goes to whoever just finished their turn, beeps faster as the
-  pile grows (silent when the pile is empty), and explodes on the loser.
+  pile grows (the rate never drops: it follows the biggest pile so far, so pickups/burns don't slow it;
+  silent only before the first card), and explodes on the loser.
 
 ## UI / Godot conventions
 

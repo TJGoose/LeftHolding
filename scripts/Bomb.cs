@@ -7,14 +7,16 @@ namespace LeftHolding.Game;
 /// The bomb: passed to whoever just finished their turn, and set off on the player left holding cards.
 /// Purely presentation; nothing in the rules depends on it.
 ///
-/// While armed it beeps (with a red blink), faster as the play pile grows; an empty pile (just
-/// burned, or just picked up) is silent. <see cref="GoFrantic"/> is the final countdown, then
+/// While armed it beeps (with a red blink), faster as the play pile grows. The rate never goes back
+/// down: it follows the biggest pile seen this game, so pickups and burns don't calm it. It's silent
+/// only until the first card of the game is played. <see cref="GoFrantic"/> is the final countdown, then
 /// <see cref="Explode"/>. Model and sound are placeholders (docs/asset-manifest.md: PROP-BOMB,
 /// SFX-BOMB-BEEP).
 /// </summary>
 public partial class Bomb : Node3D
 {
-    // Beep interval: SlowestBeep with a 1-card pile, down to FastestBeep at PileForFastest cards.
+    // Beep interval: SlowestBeep at a 1-card pile, down to FastestBeep at PileForFastest cards
+    // (using the biggest pile so far this game).
     private const double SlowestBeep = 1.6;
     private const double FastestBeep = 0.22;
     private const int PileForFastest = 20;
@@ -31,7 +33,8 @@ public partial class Bomb : Node3D
 
     private bool _armed;
     private bool _frantic;
-    private int _pileSize;
+    /// <summary>Biggest play pile seen this game; drives the beep rate.</summary>
+    private int _peakPileSize;
     private double _sinceBeep;
 
     public override void _Ready()
@@ -58,10 +61,10 @@ public partial class Bomb : Node3D
         {
             if (_frantic)
                 return FranticBeep;
-            if (!_armed || _pileSize <= 0)
+            if (!_armed || _peakPileSize <= 0)
                 return double.PositiveInfinity;
 
-            double t = Math.Min(1.0, (_pileSize - 1) / (double)(PileForFastest - 1));
+            double t = Math.Min(1.0, (_peakPileSize - 1) / (double)(PileForFastest - 1));
             return SlowestBeep + (FastestBeep - SlowestBeep) * t;
         }
     }
@@ -75,7 +78,8 @@ public partial class Bomb : Node3D
         Visible = true;
     }
 
-    public void SetPileSize(int cards) => _pileSize = cards;
+    /// <summary>Reports the current pile size. Only a bigger pile than before speeds the beeping up.</summary>
+    public void SetPileSize(int cards) => _peakPileSize = Math.Max(_peakPileSize, cards);
 
     /// <summary>Final countdown: rapid beeps regardless of the pile.</summary>
     public void GoFrantic()

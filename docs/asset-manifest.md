@@ -81,7 +81,7 @@ volume sliders apply.
 
 | ID | Path | Notes | Status |
 |---|---|---|---|
-| SFX-BOMB-BEEP | `assets/audio/bomb_beep.wav` | Short beep (~50–100 ms), played repeatedly, faster as the pile grows. **Currently a placeholder tone generated in code** (`BeepSound` in `scripts/Bomb.cs`); dropping a file at this path replaces it automatically. | ⬜ |
+| SFX-BOMB-BEEP | `assets/audio/bomb_beep.wav` | Short beep (~50–100 ms), played repeatedly, faster as the pile grows (never slowing down again). **Currently a placeholder tone generated in code** (`BeepSound` in `scripts/Bomb.cs`); dropping a file at this path replaces it automatically. | ⬜ |
 | SFX-BOMB-EXPLODE | `assets/audio/bomb_explode.wav` | Explosion. Not wired up yet (explosion is silent for now). | ⬜ |
 
 Later:
