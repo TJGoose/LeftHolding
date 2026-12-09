@@ -1,8 +1,14 @@
 # Asset Manifest
 
-Every visual and audio asset the game needs. **All shipped assets are hand-made** (no generative AI),
-so the Steam store page needs no AI-content disclosure. Code was written with AI assistance, which
-Steam's January 2026 rules don't require disclosing.
+Every visual and audio asset the game needs, who made it, and what has to be declared to Steam.
+
+Assets may be made by the developer, by Claude (on request), or come from a third-party library.
+**Anything Claude makes is AI-generated content that players see or hear**, so it must be declared in
+Steam's AI disclosure as pre-generated content. AI-assisted *code* doesn't need declaring (Steam's
+January 2026 rules). Third-party assets must allow commercial use; note the source and licence.
+
+When an asset moves past placeholder (🟨 or ✅), start its Notes with **Made by:** Claude / Developer /
+*source (licence)*, and if Claude made it, add it to the Steam AI disclosure list at the end of this file.
 
 ## How placeholders work
 
@@ -105,3 +111,12 @@ Later:
 | UI-FONT | `assets/ui/` | Title and body fonts (check the licence allows commercial use). | ⬜ |
 | UI-POPUP | `scripts/PowerPopup.cs` | Centre-screen power-card notice (title + one line, pops in and fades in ~1 s). Currently a dark rounded panel with amber text; could become per-card artwork/icons. | ⬜ |
 | UI-HUD | `scripts/Hud.cs` | In-game HUD. Currently a debug overlay. | ⬜ |
+
+## Steam AI disclosure
+
+Assets made by Claude that ship in the game or on the store page (pre-generated AI content). Keep this
+current; the store-page disclosure note is written from it.
+
+| ID | What | Notes |
+|---|---|---|
+| _(none yet)_ | | Placeholders that are replaced before release don't count. The code-generated placeholder beep (SFX-BOMB-BEEP) would count if it ships. |

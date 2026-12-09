@@ -4,14 +4,11 @@ A 3D card game for 2–6 players (you vs computer opponents for now; online late
 shedding game known as Shithead / Palace. Seated first-person at a round table, in the spirit of
 Buckshot Roulette. The last player holding cards loses, and is left holding the bomb.
 
-Solo developer (software + CGI background). He makes **all** art and audio himself; Claude writes code.
+Solo developer (software + CGI background). Claude writes the code and, when asked, makes assets too
+(models, textures, card art, UI, simple sound effects); the developer may make some himself.
 
 ## Hard rules
 
-- **Never generate or commit art, textures, models, audio, fonts or marketing images.** Steam requires
-  disclosure of AI-generated player-facing content; code is exempt. Use labelled grey placeholders
-  (and, for sound, a plain tone generated in code) that are replaced automatically when the real file
-  exists. Add every new asset to both `scripts/AssetManifest.cs` and `docs/asset-manifest.md`.
 - `src/LeftHolding.Core` must never reference Godot. All game rules live there; the Godot project only presents.
 - Every state change goes through `GameEngine.Apply` and is described by events. Bots and any
   decision-making get `PlayerView`, never `GameState`. (The local renderer reads `GameState` for card
@@ -19,6 +16,33 @@ Solo developer (software + CGI background). He makes **all** art and audio himse
 - Hidden cards are never drawn with their value (`CardView.SetState(revealed: false)` blanks the face),
   so no camera angle can reveal them. Keep it that way.
 - Add or update tests in `tests/LeftHolding.Core.Tests` for every rule change.
+
+## Assets
+
+Claude may create assets (art, textures, models, card faces, UI, sound effects) **when the developer
+asks for them**. Rules:
+
+- **Track who made what.** Every asset in `docs/asset-manifest.md` records *Made by*: Claude, the
+  developer, or a named third-party source. Anything Claude makes is AI-generated content that players
+  see or hear, so it must be declared in Steam's AI disclosure ("pre-generated" content). Keep the
+  manifest's *Steam AI disclosure* list current; it's what the store-page note is written from.
+- **Follow the art direction.** Work from the developer's references / `docs/art-direction.md` once it
+  exists. Don't start making final assets without an agreed direction; ask.
+- **Make assets reproducibly.** Build them with scripts committed to the repo (e.g. Blender Python in
+  `tools/blender/`, texture/card/audio generators in `tools/`), and commit both the script and the
+  exported result (`.glb`, `.png`, `.wav`), so they can be tweaked and regenerated.
+- **Look before you commit.** Render previews and check them (e.g. Blender renders, in-engine
+  screenshots); share previews with the developer for anything visible.
+- **Fit the slots.** Export to the paths, sizes, pivots and facing in the manifest (`.glb`, Y-up,
+  fronts +Z, metres) so they replace the placeholders automatically. Keep poly counts and texture
+  sizes modest (it's a small table scene).
+- **Third-party material** (fonts, CC0 sounds/textures): only licences that allow commercial use
+  (e.g. SIL OFL, CC0); record source and licence in the manifest. Never copy or imitate another
+  game's assets (including Buckshot Roulette's), real brands, logos, or real people.
+- **Placeholders stay the fallback.** Anything without a real asset still uses the labelled grey
+  placeholder (or the plain code-generated tone for sounds). Add every new asset to both
+  `scripts/AssetManifest.cs` and `docs/asset-manifest.md`.
+- Binary files go through Git LFS (see `.gitattributes`).
 
 ## Workflow
 
@@ -45,6 +69,8 @@ Solo developer (software + CGI background). He makes **all** art and audio himse
 - `LeftHolding.sln` = Godot game project (repo root) + `src/LeftHolding.Core` + `tests/LeftHolding.Core.Tests` (xUnit).
 - `src/` and `tests/` have `.gdignore` so Godot doesn't import them; the game csproj excludes them from compilation.
 - Tests: `dotnet test tests/LeftHolding.Core.Tests` (no Godot needed).
+- Assets: Blender can run inside Claude's workspace as a Python module (`pip install bpy`, Blender 5.x)
+  when network access is available, for scripted modelling, rendering previews and `.glb` export.
 
 ## Layout
 
