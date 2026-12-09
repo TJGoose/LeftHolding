@@ -85,8 +85,6 @@ public partial class SettingsMenu : Control
                 new[] { "Relaxed", "Normal", "Fast" }, (int)GameSettings.Speed,
                 i => GameSettings.Speed = (GameSpeed)i),
             "How long computer players take to think, and how quickly cards move.");
-        Row(page, "Ask before leaving a game", Toggle(GameSettings.ConfirmQuit, on => GameSettings.ConfirmQuit = on),
-            "Esc asks \"Are you sure?\" before going back to the main menu.");
 
         Heading(page, "Camera");
         Row(page, "Look sensitivity", Slider(0.25, 2.0, 0.05, GameSettings.LookSensitivity,
@@ -112,7 +110,6 @@ public partial class SettingsMenu : Control
         // Fixed controls, shown so the list is complete.
         Row(page, "Select / flip cards", FixedValue("Left click"));
         Row(page, "Look around", FixedValue("Hold right mouse"));
-        Row(page, "Leave game", FixedValue("Esc"));
     }
 
     private void BuildGraphics(VBoxContainer page)
