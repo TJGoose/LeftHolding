@@ -6,8 +6,7 @@ namespace LeftHolding.Game;
 
 /// <summary>
 /// The 3D table scene: room, table, lights, camera, HUD and game director. Built in code.
-/// Escape asks "Are you sure you want to quit?" and, on Yes, raises <see cref="QuitToMenuRequested"/>
-/// (or leaves straight away if "Ask before leaving a game" is off in Settings).
+/// Escape asks "Are you sure you want to quit?" and, on Yes, raises <see cref="QuitToMenuRequested"/>.
 /// The game is paused while the question is open.
 /// </summary>
 public partial class GameTable : Node3D
@@ -99,12 +98,6 @@ public partial class GameTable : Node3D
             return;
 
         GetViewport().SetInputAsHandled();
-        if (!GameSettings.ConfirmQuit)
-        {
-            QuitToMenuRequested?.Invoke();
-            return;
-        }
-
         GetTree().Paused = true;
         _quitDialog.PopupCentered();
     }

@@ -48,7 +48,6 @@ public static class GameSettings
 
     // ---- General ----
     public static GameSpeed Speed { get; set; }
-    public static bool ConfirmQuit { get; set; }
     public static float LookSensitivity { get; set; }
     public static bool InvertLookY { get; set; }
     public static bool ShowGameLog { get; set; }
@@ -95,7 +94,6 @@ public static class GameSettings
     public static void ResetGeneral()
     {
         Speed = GameSpeed.Normal;
-        ConfirmQuit = true;
         LookSensitivity = 1f;
         InvertLookY = false;
         ShowGameLog = true;
@@ -149,7 +147,6 @@ public static class GameSettings
         if (file.Load(FilePath) == Error.Ok)
         {
             Speed = GetEnum(file, "general", "speed", Speed);
-            ConfirmQuit = file.GetValue("general", "confirm_quit", ConfirmQuit).AsBool();
             LookSensitivity = Mathf.Clamp(file.GetValue("general", "look_sensitivity", LookSensitivity).AsSingle(), 0.25f, 2f);
             InvertLookY = file.GetValue("general", "invert_look_y", InvertLookY).AsBool();
             ShowGameLog = file.GetValue("general", "show_game_log", ShowGameLog).AsBool();
@@ -188,7 +185,6 @@ public static class GameSettings
         var file = new ConfigFile();
 
         file.SetValue("general", "speed", Speed.ToString());
-        file.SetValue("general", "confirm_quit", ConfirmQuit);
         file.SetValue("general", "look_sensitivity", LookSensitivity);
         file.SetValue("general", "invert_look_y", InvertLookY);
         file.SetValue("general", "show_game_log", ShowGameLog);
