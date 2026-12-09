@@ -10,6 +10,7 @@ public partial class Hud : CanvasLayer
     private Label _hint = null!;
     private Label _error = null!;
     private RichTextLabel _log = null!;
+    private Label _controls = null!;
     private HBoxContainer _playRow = null!;
     private Button _play = null!;
     private Button _pickUp = null!;
@@ -46,7 +47,8 @@ public partial class Hud : CanvasLayer
         };
         panel.AddChild(_log);
 
-        panel.AddChild(new Label { Text = "Left click: select / flip cards.  Space: raise / lower hand.  Tab: overhead view.  Right drag: look around.  Esc: quit." });
+        _controls = new Label();
+        panel.AddChild(_controls);
 
         // These stand on their own under the player's hand (same spot; only one shows at a time).
         // Positioned by GameDirector.
@@ -87,6 +89,21 @@ public partial class Hud : CanvasLayer
         mainMenu.Disabled = false;
         mainMenu.Pressed += () => MainMenuPressed?.Invoke();
         _gameOverRow.AddChild(mainMenu);
+
+        ApplySettings();
+        GameSettings.Changed += ApplySettings;
+    }
+
+    public override void _ExitTree() => GameSettings.Changed -= ApplySettings;
+
+    /// <summary>Game log / controls reminder visibility, and key names in the reminder.</summary>
+    private void ApplySettings()
+    {
+        _log.Visible = GameSettings.ShowGameLog;
+        _controls.Visible = GameSettings.ShowControlsHint;
+        _controls.Text =
+            $"Left click: select / flip cards.  {InputActions.KeyName(InputActions.ToggleHand)}: raise / lower hand.  " +
+            $"{InputActions.KeyName(InputActions.ToggleOverhead)}: overhead view.  Right drag: look around.  Esc: quit.";
     }
 
     /// <summary>

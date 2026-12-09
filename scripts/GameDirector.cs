@@ -19,8 +19,12 @@ namespace LeftHolding.Game;
 public partial class GameDirector : Node3D
 {
     public const int LocalSeat = 0;
-    private const double BotThinkSeconds = 0.7;
-    private const double MoveSeconds = 0.35;
+    private const double BaseBotThinkSeconds = 0.7;
+    private const double BaseMoveSeconds = 0.35;
+
+    // Scaled by the Game speed setting; read each time so changes apply mid-game.
+    private static double BotThinkSeconds => BaseBotThinkSeconds * GameSettings.SpeedFactor;
+    private static double MoveSeconds => BaseMoveSeconds * GameSettings.SpeedFactor;
 
     private readonly Dictionary<int, CardView> _cards = new();
     private readonly List<Node3D> _seatProps = new();

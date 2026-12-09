@@ -5,6 +5,7 @@ namespace LeftHolding.Game;
 /// <summary>
 /// The local player's camera. Two views:
 /// - Seated (default): first person at seat 0. Hold right mouse to look around (clamped).
+/// Field of view, look sensitivity and vertical invert come from <see cref="GameSettings"/>.
 /// - Overhead: looking down on the whole table, your seat at the bottom of the screen.
 /// Tab (<see cref="InputActions.ToggleOverhead"/>) switches between them with a short glide.
 ///
@@ -38,9 +39,14 @@ public partial class SeatedCamera : Camera3D
     public override void _Ready()
     {
         Current = true;
-        Fov = 60f;
+        Fov = GameSettings.FieldOfView;
         Transform = SeatedTransform();
+        GameSettings.Changed += OnSettingsChanged;
     }
+
+    public override void _ExitTree() => GameSettings.Changed -= OnSettingsChanged;
+
+    private void OnSettingsChanged() => Fov = GameSettings.FieldOfView;
 
     /// <summary>Sets both views for the current table size and returns to the seated view.</summary>
     public void SitAt(Vector3 seatPosition, float restPitch, Transform3D overhead)
@@ -82,8 +88,10 @@ public partial class SeatedCamera : Camera3D
         if (!IsOverhead && @event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
         {
             _glide?.Kill();
-            _yaw = Mathf.Clamp(_yaw - motion.Relative.X * Sensitivity, -MaxYaw, MaxYaw);
-            _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * Sensitivity, MinPitch, MaxPitch);
+            float sensitivity = Sensitivity * GameSettings.LookSensitivity;
+            float vertical = GameSettings.InvertLookY ? -1f : 1f;
+            _yaw = Mathf.Clamp(_yaw - motion.Relative.X * sensitivity, -MaxYaw, MaxYaw);
+            _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * sensitivity * vertical, MinPitch, MaxPitch);
             Transform = SeatedTransform();
         }
     }

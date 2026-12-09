@@ -6,7 +6,8 @@ using LeftHolding.Core;
 namespace LeftHolding.Game;
 
 /// <summary>
-/// Shown between Single Player and the table: number of players, deck size and the same-rank burn rule.
+/// Shown between Single Player and the table: number of players up top; deck size and the same-rank
+/// burn rule under a collapsed "advanced options" section (recommended values apply if left closed).
 /// The deck starts at the recommended size for the player count and can only be raised, in steps
 /// of the larger recommended decks (RuleSet.DeckOptions). Changing the player count resets it.
 /// The burn rule defaults to the deck's copies per rank (Off, or 4 up to that), and resets with the deck.
@@ -23,6 +24,8 @@ public partial class SinglePlayerSetup : Control
     private int _burnIndex;
 
     private Label _playersSummary = null!;
+    private Button _advancedToggle = null!;
+    private VBoxContainer _advanced = null!;
     private Label _deckCount = null!;
     private Label _deckNote = null!;
     private Button _fewerCards = null!;
@@ -79,12 +82,29 @@ public partial class SinglePlayerSetup : Control
         column.AddChild(_playersSummary);
         column.AddChild(MenuStyle.Gap(16f));
 
+        // ---- advanced options (collapsed by default) ----
+        _advancedToggle = MenuStyle.MenuButton("Show advanced options");
+        _advancedToggle.AddThemeFontSizeOverride("font_size", 22);
+        _advancedToggle.CustomMinimumSize = new Vector2(320f, 44f);
+        _advancedToggle.Pressed += ToggleAdvanced;
+        column.AddChild(_advancedToggle);
+
+        _advanced = new VBoxContainer
+        {
+            Visible = false,
+            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _advanced.AddThemeConstantOverride("separation", 12);
+        column.AddChild(_advanced);
+        _advanced.AddChild(MenuStyle.Gap(8f));
+
         // ---- deck ----
-        column.AddChild(MenuStyle.Caption("Cards in deck"));
+        _advanced.AddChild(MenuStyle.Caption("Cards in deck"));
 
         var deckRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         deckRow.AddThemeConstantOverride("separation", 12);
-        column.AddChild(deckRow);
+        _advanced.AddChild(deckRow);
 
         _fewerCards = StepButton("-");
         _fewerCards.Pressed += () => StepDeck(-1);
@@ -104,15 +124,15 @@ public partial class SinglePlayerSetup : Control
         deckRow.AddChild(_moreCards);
 
         _deckNote = MenuStyle.Caption("", 20);
-        column.AddChild(_deckNote);
-        column.AddChild(MenuStyle.Gap(16f));
+        _advanced.AddChild(_deckNote);
+        _advanced.AddChild(MenuStyle.Gap(16f));
 
         // ---- same-rank burn ----
-        column.AddChild(MenuStyle.Caption("Burn the pile on"));
+        _advanced.AddChild(MenuStyle.Caption("Burn the pile on"));
 
         var burnRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         burnRow.AddThemeConstantOverride("separation", 12);
-        column.AddChild(burnRow);
+        _advanced.AddChild(burnRow);
 
         _shorterRun = StepButton("-");
         _shorterRun.Pressed += () => StepBurn(-1);
@@ -132,9 +152,11 @@ public partial class SinglePlayerSetup : Control
         burnRow.AddChild(_longerRun);
 
         _burnNote = MenuStyle.Caption("", 18);
-        column.AddChild(_burnNote);
+        _advanced.AddChild(_burnNote);
 
-        column.AddChild(MenuStyle.Gap(24f));
+        _advanced.AddChild(MenuStyle.Gap(24f));
+
+        column.AddChild(MenuStyle.Gap(16f));
 
         // ---- start / back ----
         var start = MenuStyle.MenuButton("Start game");
@@ -168,6 +190,12 @@ public partial class SinglePlayerSetup : Control
         _deckOptions = RuleSet.DeckOptions(players);
         _deckIndex = 0;
         RefreshDeck();
+    }
+
+    private void ToggleAdvanced()
+    {
+        _advanced.Visible = !_advanced.Visible;
+        _advancedToggle.Text = _advanced.Visible ? "Hide advanced options" : "Show advanced options";
     }
 
     private void StepDeck(int step)
