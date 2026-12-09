@@ -29,9 +29,11 @@ public static class Placeholder
 
         var size = spec.PlaceholderSize;
 
-        Mesh mesh = spec.Round
-            ? new CylinderMesh { TopRadius = size.X / 2f, BottomRadius = size.X / 2f, Height = size.Y }
-            : new BoxMesh { Size = size };
+        Mesh mesh = spec.Sphere
+            ? new SphereMesh { Radius = size.X / 2f, Height = size.Y }
+            : spec.Round
+                ? new CylinderMesh { TopRadius = size.X / 2f, BottomRadius = size.X / 2f, Height = size.Y }
+                : new BoxMesh { Size = size };
 
         root.AddChild(new MeshInstance3D
         {

@@ -16,6 +16,8 @@ public partial class Hud : CanvasLayer
     private Button _pickUp = null!;
     private Tween? _pickUpPulse;
     private PowerPopup _powerPopup = null!;
+    private ColorRect _whiteFlash = null!;
+    private ColorRect _blackout = null!;
     private Button _confirm = null!;
     private HBoxContainer _gameOverRow = null!;
 
@@ -90,11 +92,45 @@ public partial class Hud : CanvasLayer
         mainMenu.Pressed += () => MainMenuPressed?.Invoke();
         _gameOverRow.AddChild(mainMenu);
 
+        // Full-screen overlays for the bomb going off; added last so they cover everything.
+        _whiteFlash = Overlay(Colors.White);
+        _blackout = Overlay(Colors.Black);
+
         ApplySettings();
         GameSettings.Changed += ApplySettings;
     }
 
     public override void _ExitTree() => GameSettings.Changed -= ApplySettings;
+
+    /// <summary>Bright flash for the explosion.</summary>
+    public void FlashWhite()
+    {
+        var tween = CreateTween();
+        tween.TweenProperty(_whiteFlash, "modulate:a", 0.9f, 0.05);
+        tween.TweenProperty(_whiteFlash, "modulate:a", 0f, 0.6);
+    }
+
+    /// <summary>Screen goes dark for a moment (you were holding the bomb). Takes about 2 s.</summary>
+    public void BlackOut()
+    {
+        var tween = CreateTween();
+        tween.TweenProperty(_blackout, "modulate:a", 1f, 0.25);
+        tween.TweenInterval(0.9);
+        tween.TweenProperty(_blackout, "modulate:a", 0f, 0.8);
+    }
+
+    private ColorRect Overlay(Color colour)
+    {
+        var rect = new ColorRect
+        {
+            Color = colour,
+            Modulate = new Color(1f, 1f, 1f, 0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        AddChild(rect);
+        rect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        return rect;
+    }
 
     /// <summary>Game log / controls reminder visibility, and key names in the reminder.</summary>
     private void ApplySettings()

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace LeftHolding.Game;
@@ -33,6 +34,10 @@ public partial class SeatedCamera : Camera3D
     private Vector3 _seatPosition = new(0f, 1.22f, 1.12f);
     private Transform3D _overheadTransform = Transform3D.Identity;
     private Tween? _glide;
+    private readonly Random _shakeRandom = new();
+    private float _shakeAmount;
+    private double _shakeTotal;
+    private double _shakeLeft;
 
     public bool IsOverhead { get; private set; }
 
@@ -49,8 +54,35 @@ public partial class SeatedCamera : Camera3D
     private void OnSettingsChanged() => Fov = GameSettings.FieldOfView;
 
     /// <summary>Sets both views for the current table size and returns to the seated view.</summary>
+    /// <summary>Jolts the view for <paramref name="seconds"/>, fading out (used for the bomb).</summary>
+    public void Shake(float amount, double seconds)
+    {
+        _shakeAmount = amount;
+        _shakeTotal = seconds;
+        _shakeLeft = seconds;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_shakeLeft <= 0)
+            return;
+
+        _shakeLeft -= delta;
+        float strength = (float)Math.Max(0.0, _shakeLeft / _shakeTotal) * _shakeAmount;
+        HOffset = ((float)_shakeRandom.NextDouble() * 2f - 1f) * strength;
+        VOffset = ((float)_shakeRandom.NextDouble() * 2f - 1f) * strength;
+        if (_shakeLeft <= 0)
+        {
+            HOffset = 0f;
+            VOffset = 0f;
+        }
+    }
+
     public void SitAt(Vector3 seatPosition, float restPitch, Transform3D overhead)
     {
+        _shakeLeft = 0;
+        HOffset = 0f;
+        VOffset = 0f;
         _glide?.Kill();
         _seatPosition = seatPosition;
         _overheadTransform = overhead;

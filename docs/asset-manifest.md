@@ -26,6 +26,13 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 | ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | Hangs over table centre. Origin at bottom of shade; placed at y = 1.9. The light itself is an OmniLight3D in `Main.cs`. | ⬜ |
 | PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | One per seat, 0.4 m beyond the table edge. Origin at floor centre, front +Z. | ⬜ |
 
+## Props
+
+| ID | Path | Placeholder size | Notes | Status |
+|---|---|---|---|---|
+| PROP-BOMB | `assets/props/bomb.glb` | Ø0.12 sphere | The bomb. Sits on the table to the right of whoever just finished their turn, hops to the next player in an arc, and explodes on the loser. Origin at the bottom (it rests on the table). A small red light blinks on each beep (added in code); a fuse/LED on the model would suit it. Optional anims: `idle`, `beep` (pulse). | ⬜ |
+| VFX-EXPLOSION | (particles, in code later) | n/a | Currently a white screen flash + camera shake. Real effect: smoke/sparks at the bomb. | ⬜ |
+
 ## Characters
 
 | ID | Path | Placeholder size | Notes | Status |
@@ -43,7 +50,7 @@ Animations needed for CHAR-OPPONENT (names matter, code will call them):
 | `pick_up` | Takes the pile |
 | `burn_react` | Pile burned |
 | `win` | Gets out |
-| `lose` | Left holding the cards |
+| `lose` | Left holding the cards: the bomb goes off on them. Placeholder: the block tips over backwards. |
 
 Hand attachment: add a `BoneAttachment3D` (or a named bone) called `hand_r` so held cards can parent to it later.
 
@@ -67,7 +74,17 @@ Physical size: **63 × 88 mm** (standard poker), 2 mm thick placeholder.
 
 (Card textures aren't wired up yet; `CardView` will load these paths in the art-pass milestone.)
 
-## Audio (later)
+## Audio
+
+Sounds should be played through the `Effects`, `Music` or `Ambience` bus (`GameSettings.Buses`) so the
+volume sliders apply.
+
+| ID | Path | Notes | Status |
+|---|---|---|---|
+| SFX-BOMB-BEEP | `assets/audio/bomb_beep.wav` | Short beep (~50–100 ms), played repeatedly, faster as the pile grows. **Currently a placeholder tone generated in code** (`BeepSound` in `scripts/Bomb.cs`); dropping a file at this path replaces it automatically. | ⬜ |
+| SFX-BOMB-EXPLODE | `assets/audio/bomb_explode.wav` | Explosion. Not wired up yet (explosion is silent for now). | ⬜ |
+
+Later:
 
 | ID | Notes |
 |---|---|
