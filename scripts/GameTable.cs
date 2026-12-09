@@ -6,12 +6,15 @@ namespace LeftHolding.Game;
 
 /// <summary>
 /// The 3D table scene: room, table, lights, camera, HUD and game director. Built in code.
-/// Escape asks "Are you sure you want to quit?" and, on Yes, raises <see cref="QuitToMenuRequested"/>.
+/// Escape asks "Are you sure you want to quit?" and, on Yes, raises <see cref="QuitToMenuRequested"/>
+/// (or leaves straight away if "Ask before leaving a game" is off in Settings).
 /// The game is paused while the question is open.
 /// </summary>
 public partial class GameTable : Node3D
 {
     private ConfirmationDialog _quitDialog = null!;
+    private Godot.Environment _environment = null!;
+    private OmniLight3D _lamp = null!;
 
     /// <summary>Number of players for the first game. Set before adding to the tree.</summary>
     public int Players { get; set; } = 3;
@@ -24,26 +27,26 @@ public partial class GameTable : Node3D
 
     public override void _Ready()
     {
-        AddChild(new WorldEnvironment
+        _environment = new Godot.Environment
         {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.06f, 0.06f, 0.07f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.4f, 0.4f, 0.44f),
-                AmbientLightEnergy = 0.6f,
-            },
-        });
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color(0.06f, 0.06f, 0.07f),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.4f, 0.4f, 0.44f),
+            AmbientLightEnergy = 0.6f,
+            AdjustmentEnabled = true, // for the Brightness setting
+        };
+        AddChild(new WorldEnvironment { Environment = _environment });
 
         AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-60f, 30f, 0f), LightEnergy = 0.35f });
-        AddChild(new OmniLight3D
+        _lamp = new OmniLight3D
         {
             Position = new Vector3(0f, 1.85f, 0f),
             OmniRange = 4f,
             LightEnergy = 1.6f,
             ShadowEnabled = true,
-        });
+        };
+        AddChild(_lamp);
 
         AddChild(Placeholder.Spawn(AssetManifest.Room));
         // Table size is set from the player count chosen on the setup screen, and stays for this game.
@@ -79,6 +82,15 @@ public partial class GameTable : Node3D
         _quitDialog.Confirmed += OnQuitConfirmed;
         _quitDialog.Canceled += () => GetTree().Paused = false;
         AddChild(_quitDialog);
+
+        ApplySettings();
+        GameSettings.Changed += ApplySettings;
+    }
+
+    private void ApplySettings()
+    {
+        _environment.AdjustmentBrightness = GameSettings.Brightness;
+        _lamp.ShadowEnabled = GameSettings.Shadows != ShadowQuality.Off;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -87,6 +99,12 @@ public partial class GameTable : Node3D
             return;
 
         GetViewport().SetInputAsHandled();
+        if (!GameSettings.ConfirmQuit)
+        {
+            QuitToMenuRequested?.Invoke();
+            return;
+        }
+
         GetTree().Paused = true;
         _quitDialog.PopupCentered();
     }
@@ -103,6 +121,7 @@ public partial class GameTable : Node3D
 
     public override void _ExitTree()
     {
+        GameSettings.Changed -= ApplySettings;
         // Never leave the tree paused behind us (e.g. the menu would stop responding).
         GetTree().Paused = false;
     }

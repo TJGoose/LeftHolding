@@ -9,6 +9,9 @@ public partial class MainMenu : Control
     /// <summary>Raised when Single Player is pressed.</summary>
     public event Action? SinglePlayerPressed;
 
+    /// <summary>Raised when Settings is pressed.</summary>
+    public event Action? SettingsPressed;
+
     public override void _Ready()
     {
         var column = MenuStyle.BuildScreen(this);
@@ -22,7 +25,10 @@ public partial class MainMenu : Control
 
         // Not wired up yet.
         column.AddChild(MenuStyle.MenuButton("Multi Player", "Coming soon"));
-        column.AddChild(MenuStyle.MenuButton("Settings", "Coming soon"));
+
+        var settings = MenuStyle.MenuButton("Settings");
+        settings.Pressed += () => SettingsPressed?.Invoke();
+        column.AddChild(settings);
 
         singlePlayer.GrabFocus();
     }

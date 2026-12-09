@@ -1,10 +1,12 @@
+using System.Linq;
 using Godot;
 
 namespace LeftHolding.Game;
 
 /// <summary>
-/// Game-specific input actions, registered in code at startup so a future Settings screen
-/// can rebind them with InputMap.ActionEraseEvents / ActionAddEvent.
+/// Game-specific input actions, registered in code at startup. Keyboard actions listed in
+/// <see cref="Rebindable"/> can be changed on the Settings screen (saved by <see cref="GameSettings"/>).
+/// Bindings use physical keys, so they sit in the same place on any keyboard layout.
 /// </summary>
 public static class InputActions
 {
@@ -14,18 +16,68 @@ public static class InputActions
     /// <summary>Switch between the seated and overhead views. Default: Tab.</summary>
     public const string ToggleOverhead = "toggle_overhead";
 
+    public sealed record Binding(string Action, string Label, Key DefaultKey);
+
+    /// <summary>Actions shown on the Settings screen, in display order.</summary>
+    public static readonly Binding[] Rebindable =
+    {
+        new(ToggleHand, "Raise / lower hand", Key.Space),
+        new(ToggleOverhead, "Overhead view", Key.Tab),
+    };
+
     public static void Register()
     {
-        Add(ToggleHand, Key.Space);
-        Add(ToggleOverhead, Key.Tab);
+        foreach (var binding in Rebindable)
+        {
+            if (InputMap.HasAction(binding.Action))
+                continue;
+
+            InputMap.AddAction(binding.Action);
+            SetKey(binding.Action, binding.DefaultKey);
+        }
     }
 
-    private static void Add(string action, Key key)
-    {
-        if (InputMap.HasAction(action))
-            return;
+    /// <summary>The physical key bound to <paramref name="action"/>, or <see cref="Key.None"/>.</summary>
+    public static Key GetKey(string action) =>
+        InputMap.ActionGetEvents(action).OfType<InputEventKey>().Select(e => e.PhysicalKeycode).FirstOrDefault(Key.None);
 
-        InputMap.AddAction(action);
-        InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
+    /// <summary>Key name as printed on the player's keyboard, e.g. "Space".</summary>
+    public static string KeyName(string action)
+    {
+        var key = GetKey(action);
+        if (key == Key.None)
+            return "Unbound";
+
+        var layoutKey = DisplayServer.KeyboardGetKeycodeFromPhysical(key);
+        return OS.GetKeycodeString(layoutKey == Key.None ? key : layoutKey);
+    }
+
+    /// <summary>
+    /// Binds <paramref name="key"/> to <paramref name="action"/>. If another rebindable action already
+    /// uses that key, the two swap keys so nothing ends up with a double binding.
+    /// </summary>
+    public static void Bind(string action, Key key)
+    {
+        var previous = GetKey(action);
+        foreach (var other in Rebindable)
+        {
+            if (other.Action != action && key != Key.None && GetKey(other.Action) == key)
+                SetKey(other.Action, previous);
+        }
+
+        SetKey(action, key);
+    }
+
+    public static void ResetToDefaults()
+    {
+        foreach (var binding in Rebindable)
+            SetKey(binding.Action, binding.DefaultKey);
+    }
+
+    private static void SetKey(string action, Key key)
+    {
+        InputMap.ActionEraseEvents(action);
+        if (key != Key.None)
+            InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
     }
 }

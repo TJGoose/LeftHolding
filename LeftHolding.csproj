@@ -1,4 +1,4 @@
-<Project Sdk="Godot.NET.Sdk/4.7.1">
+<Project Sdk="Godot.NET.Sdk/4.7.0">
   <!-- Godot game project (presentation layer). If your installed Godot version differs,
        change the Sdk version above to match it. -->
   <PropertyGroup>
