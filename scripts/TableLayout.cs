@@ -97,6 +97,12 @@ public sealed class TableLayout
 
     // ---- piles (world space) ---------------------------------------------------------------
 
+    /// <summary>Where the bomb sits in front of a seat: on the table, to that player's right.</summary>
+    public Transform3D BombSpot(int seat) => InSeat(seat, new Vector3(0.34f, 0f, -0.13f), Basis.Identity);
+
+    /// <summary>Where the bomb waits during setup, before anyone has taken a turn.</summary>
+    public Transform3D BombSetupSpot => new(Basis.Identity, new Vector3(0f, TableTop, 0.18f));
+
     public Transform3D DrawPile(int index) =>
         new(FaceDownBasis, new Vector3(-0.22f, TableTop + CardY + index * CardView.Thickness, 0f));
 

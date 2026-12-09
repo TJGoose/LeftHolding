@@ -60,6 +60,8 @@ tunable through `RuleSet` (deck size per player count, burn behaviour, 2-player 
   deck, 5 with 66, 6 with 76/80); adjustable on the setup screen (Off, or 4 up to that).
 - Hands refill to 3 while the draw pile lasts. Then play your face-up cards, then flip face-down
   cards blind. A failed flip picks up the pile plus that card.
-- The last player holding cards loses.
+- The last player holding cards loses, and is left holding the bomb. The bomb is passed to whoever
+  just finished their turn, beeps faster as the pile grows (and never slows down again), and goes off
+  on the loser.
 - Deck scales with players: 52 cards for 2–3 players, 66 for 4, 76 for 5, 80 for 6. It can be
   raised (never lowered) on the setup screen.

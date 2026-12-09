@@ -12,6 +12,10 @@ namespace LeftHolding.Game;
 /// Glue between the rules engine and the 3D table. Owns the engine, asks bots or the local
 /// player for actions, applies them, logs the events and moves the cards.
 ///
+/// The bomb: passed to whoever just finished their turn (so the player whose turn it is never holds
+/// it), beeping faster as the pile grows, and set off on the player left holding cards. It's
+/// presentation only, derived from TurnStarted / PlayStarted / GameOver events.
+///
 /// Greybox simplification: after each action the table is re-laid out from the current state
 /// in one tween. A proper per-event EventPlayer (card-by-card animation, character reactions)
 /// replaces <see cref="Relayout"/> in a later milestone.
@@ -28,6 +32,7 @@ public partial class GameDirector : Node3D
 
     private readonly Dictionary<int, CardView> _cards = new();
     private readonly List<Node3D> _seatProps = new();
+    private readonly Dictionary<int, Node3D> _opponents = new();
     private readonly HashSet<int> _selected = new();
 
     private GameEngine? _engine;
@@ -40,6 +45,17 @@ public partial class GameDirector : Node3D
 
     /// <summary>True: hand lies face down on the table. False: held up in view.</summary>
     private bool _handLowered;
+
+    private Bomb? _bomb;
+
+    /// <summary>Seat whose turn it currently is, as last seen in a TurnStarted event.</summary>
+    private int? _turnSeat;
+
+    /// <summary>Loser to blow up, set by GameOver and consumed by the turn loop.</summary>
+    private int? _pendingExplosion;
+
+    /// <summary>Game-over buttons wait until the explosion has played.</summary>
+    private bool _explosionDone;
 
 
     /// <summary>Set by <see cref="Main"/> before this node enters the tree.</summary>
@@ -69,8 +85,12 @@ public partial class GameDirector : Node3D
         foreach (var prop in _seatProps)
             prop.QueueFree();
         _seatProps.Clear();
+        _opponents.Clear();
         _selected.Clear();
         _waitingForLocal = false;
+        _turnSeat = null;
+        _pendingExplosion = null;
+        _explosionDone = false;
 
         _layout = new TableLayout(players);
         Camera.SitAt(_layout.CameraPosition, _layout.CameraRestPitch, _layout.OverheadCamera);
@@ -84,6 +104,12 @@ public partial class GameDirector : Node3D
             AddChild(view);
             _cards[card.Id] = view;
         }
+
+        _bomb?.QueueFree();
+        _bomb = new Bomb();
+        AddChild(_bomb);
+        _bomb.MoveTo(_layout.BombSetupSpot, 0);
+        _bomb.Arm(false);
 
         Hud.ClearLog();
         Hud.ClearPowerPopups();
@@ -104,6 +130,17 @@ public partial class GameDirector : Node3D
 
             if (state.Phase == Phase.Finished)
             {
+                if (_pendingExplosion is { } loser)
+                {
+                    _pendingExplosion = null;
+                    _waitingForLocal = false;
+                    UpdateHud();
+                    await PlayExplosion(generation, loser);
+                    if (generation != _generation)
+                        return;
+                }
+
+                _explosionDone = true;
                 UpdateHud();
                 return;
             }
@@ -171,6 +208,7 @@ public partial class GameDirector : Node3D
         var events = _engine.Apply(action);
         LogEvents(events);
         ShowPowerPopup(events);
+        TrackBomb(events);
         Relayout(MoveSeconds);
         return true;
     }
@@ -355,7 +393,92 @@ public partial class GameDirector : Node3D
             AddChild(opponent);
             opponent.GlobalTransform = _layout.SeatProp(seat, _layout.CharacterRadius);
             _seatProps.Add(opponent);
+            _opponents[seat] = opponent;
         }
+    }
+
+    // ---- bomb ----------------------------------------------------------------------------------
+
+    /// <summary>Moves the bomb when a turn ends, keeps its beeping in step with the pile, and notes the loser.</summary>
+    private void TrackBomb(IReadOnlyList<GameEvent> events)
+    {
+        if (_engine is null || _bomb is null)
+            return;
+
+        foreach (var e in events)
+        {
+            switch (e)
+            {
+                case PlayStarted started:
+                    // Starts with the player "before" the first player, as if they'd just had a turn.
+                    GiveBomb(PreviousSeat(started.FirstSeat));
+                    _bomb.Arm(true);
+                    break;
+
+                case TurnStarted turn:
+                    // A new player's turn: the one who just finished takes the bomb.
+                    // (An extra turn for the same player doesn't move it.)
+                    if (_turnSeat is { } finished && finished != turn.Seat)
+                        GiveBomb(finished);
+                    _turnSeat = turn.Seat;
+                    break;
+
+                case GameOver over:
+                    _pendingExplosion = over.Loser;
+                    break;
+            }
+        }
+
+        _bomb.SetPileSize(_engine.State.PlayPile.Count);
+    }
+
+    private void GiveBomb(int seat) =>
+        _bomb?.MoveTo(_layout.BombSpot(seat), 0.45 * GameSettings.SpeedFactor);
+
+    private int PreviousSeat(int seat)
+    {
+        int players = _layout.Players;
+        int direction = _engine?.State.Direction ?? 1;
+        return ((seat - direction) % players + players) % players;
+    }
+
+    /// <summary>Bomb to the loser, frantic beeping, then the blast: flash, shake, and a reaction.</summary>
+    private async Task PlayExplosion(int generation, int loser)
+    {
+        if (_bomb is null)
+            return;
+
+        GiveBomb(loser);
+        await Wait(0.6);
+        if (generation != _generation)
+            return;
+
+        _bomb.GoFrantic();
+        await Wait(1.3);
+        if (generation != _generation)
+            return;
+
+        _bomb.Explode();
+        Hud.FlashWhite();
+        Camera.Shake(0.05f, 0.6);
+
+        if (loser == LocalSeat)
+            Hud.BlackOut();
+        else if (_opponents.TryGetValue(loser, out var opponent))
+            TipOver(opponent);
+
+        await Wait(loser == LocalSeat ? 2.0 : 1.2);
+    }
+
+    /// <summary>Placeholder reaction: the opponent falls backwards off their seat (CHAR-OPPONENT "lose" anim later).</summary>
+    private void TipOver(Node3D opponent)
+    {
+        // Front faces +Z (the table); rotating about local X by a negative angle tips the top away from it.
+        var fallen = opponent.Transform * new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(-80f)), Vector3.Zero);
+        var tween = opponent.CreateTween();
+        tween.TweenProperty(opponent, "transform", fallen, 0.5)
+            .SetTrans(Tween.TransitionType.Quad)
+            .SetEase(Tween.EaseType.In);
     }
 
     /// <summary>Moves every card to where the current state says it should be.</summary>
@@ -453,7 +576,7 @@ public partial class GameDirector : Node3D
                   _engine.Validate(new PlayCards(LocalSeat, _selected.ToArray())) is null,
             pickUp: playing && _engine.Validate(new PickUpPile(LocalSeat)) is null,
             showPlay: state.Phase == Phase.Playing && !me.IsOut,
-            showGameOver: state.Phase == Phase.Finished,
+            showGameOver: state.Phase == Phase.Finished && _explosionDone,
             confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
             showConfirm: state.Phase == Phase.ChoosingFaceUp && !me.HasChosenFaceUp);
     }
