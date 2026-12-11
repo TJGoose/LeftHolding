@@ -79,7 +79,8 @@ the deck proposal and the Python balancing sim.
   can be played together. All copies of a value in a row burn the pile (adjustable: Off or 4..copies).
 - Hand refills to 3 while the draw pile lasts; then face-up cards; then face-down cards blind.
 - Deck per players: 52 (2–3), 66 (4), 76 (5), 80 (6); can be raised on the setup screen, never lowered.
-- The bomb is presentation only: it goes to whoever just finished their turn, beeps faster as the
+- The bomb is presentation only: it sits with whoever's turn it is (at the end, the last player out
+  passes it to the one left holding cards), beeps faster as the
   pile grows (the rate never drops: it follows the biggest pile so far, so pickups/burns don't slow it;
   silent only before the first card), and explodes on the loser.
 

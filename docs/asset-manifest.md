@@ -30,7 +30,7 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| PROP-BOMB | `assets/props/bomb.glb` | Ø0.12 sphere | The bomb. Sits on the table to the right of whoever just finished their turn, hops to the next player in an arc, and explodes on the loser. Origin at the bottom (it rests on the table). A small red light blinks on each beep (added in code); a fuse/LED on the model would suit it. Optional anims: `idle`, `beep` (pulse). | ⬜ |
+| PROP-BOMB | `assets/props/bomb.glb` | Ø0.12 sphere | The bomb. Sits on the table to the right of whoever's turn it is, hops to the next player in an arc, and explodes on the loser. Origin at the bottom (it rests on the table). A small red light blinks on each beep (added in code); a fuse/LED on the model would suit it. Optional anims: `idle`, `beep` (pulse). | ⬜ |
 | VFX-EXPLOSION | (particles, in code later) | n/a | Currently a white screen flash + camera shake. Real effect: smoke/sparks at the bomb. | ⬜ |
 
 ## Characters
