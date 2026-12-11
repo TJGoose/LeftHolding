@@ -125,7 +125,7 @@ public sealed class TableLayout
                 (fanSlot - (fanCount - 1) / 2f) * PileFanSpacing,
                 TableTop + 0.07f + fanSlot * 0.002f,
                 0.06f);
-            var basis = new Basis(Vector3.Right, Mathf.DegToRad(40f)).Scaled(Vector3.One * 1.3f);
+            var basis = ShowToLocalPlayer.Scaled(Vector3.One * 1.3f);
             return new Transform3D(basis, position);
         }
 
@@ -163,15 +163,26 @@ public sealed class TableLayout
             new Vector3(RowX(index, 3, 0.075f), CardY + (focused ? 0.02f : 0f), -0.24f),
             focused ? FaceDownBasis.Scaled(Vector3.One * TableFocusScale) : FaceDownBasis);
 
-    /// <param name="focused">Hovered: lifts off the table and grows (more for opponents' cards, which are further away).</param>
+    /// <summary>Tilt (toward the local player) of cards held up for a closer look: fanned pile, opponents' face-ups.</summary>
+    private static readonly Basis ShowToLocalPlayer = new(Vector3.Right, Mathf.DegToRad(40f));
+
+    /// <param name="focused">
+    /// Hovered: lifts off the table and grows. Opponents' cards (further away) zoom more and turn to face
+    /// the local player, the same way as the fanned pile, so they read the right way up.
+    /// </param>
     public Transform3D FaceUp(int seat, int index, bool focused = false)
     {
-        bool opponent = seat != 0;
-        float lift = focused ? (opponent ? 0.04f : 0.02f) : 0f;
-        float scale = opponent ? OpponentFocusScale : TableFocusScale;
-        return InSeat(seat,
-            new Vector3(RowX(index, 3, 0.075f), CardY + 0.004f + lift, -0.255f),
-            focused ? FaceUpBasis.Scaled(Vector3.One * scale) : FaceUpBasis);
+        var rest = new Vector3(RowX(index, 3, 0.075f), CardY + 0.004f, -0.255f);
+
+        if (!focused)
+            return InSeat(seat, rest, FaceUpBasis);
+
+        if (seat == 0)
+            return InSeat(seat, rest + new Vector3(0f, 0.02f, 0f), FaceUpBasis.Scaled(Vector3.One * TableFocusScale));
+
+        // Opponent: stay over its spot, lift, and face seat 0 (seat 0's frame is the world frame).
+        var spot = InSeat(seat, rest, FaceUpBasis).Origin;
+        return new Transform3D(ShowToLocalPlayer.Scaled(Vector3.One * OpponentFocusScale), spot + new Vector3(0f, 0.06f, 0f));
     }
 
     /// <summary>Opponents hold cards upright, faces toward themselves.</summary>
