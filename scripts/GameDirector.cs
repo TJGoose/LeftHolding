@@ -12,9 +12,9 @@ namespace LeftHolding.Game;
 /// Glue between the rules engine and the 3D table. Owns the engine, asks bots or the local
 /// player for actions, applies them, logs the events and moves the cards.
 ///
-/// The bomb: passed to whoever just finished their turn (so the player whose turn it is never holds
-/// it), beeping faster as the pile grows, and set off on the player left holding cards. It's
-/// presentation only, derived from TurnStarted / PlayStarted / GameOver events.
+/// The bomb: sits with the player whose turn it is, passing on as each turn starts, beeping faster as
+/// the pile grows. When the last player gets out it passes to the one left holding cards and goes
+/// off. It's presentation only, derived from PlayStarted / TurnStarted / GameOver events.
 ///
 /// Greybox simplification: after each action the table is re-laid out from the current state
 /// in one tween. A proper per-event EventPlayer (card-by-card animation, character reactions)
@@ -48,8 +48,8 @@ public partial class GameDirector : Node3D
 
     private Bomb? _bomb;
 
-    /// <summary>Seat whose turn it currently is, as last seen in a TurnStarted event.</summary>
-    private int? _turnSeat;
+    /// <summary>Seat currently holding the bomb.</summary>
+    private int? _bombSeat;
 
     /// <summary>Loser to blow up, set by GameOver and consumed by the turn loop.</summary>
     private int? _pendingExplosion;
@@ -88,7 +88,7 @@ public partial class GameDirector : Node3D
         _opponents.Clear();
         _selected.Clear();
         _waitingForLocal = false;
-        _turnSeat = null;
+        _bombSeat = null;
         _pendingExplosion = null;
         _explosionDone = false;
 
@@ -399,7 +399,7 @@ public partial class GameDirector : Node3D
 
     // ---- bomb ----------------------------------------------------------------------------------
 
-    /// <summary>Moves the bomb when a turn ends, keeps its beeping in step with the pile, and notes the loser.</summary>
+    /// <summary>Moves the bomb to whoever's turn it is, keeps its beeping in step with the pile, and notes the loser.</summary>
     private void TrackBomb(IReadOnlyList<GameEvent> events)
     {
         if (_engine is null || _bomb is null)
@@ -410,20 +410,18 @@ public partial class GameDirector : Node3D
             switch (e)
             {
                 case PlayStarted started:
-                    // Starts with the player "before" the first player, as if they'd just had a turn.
-                    GiveBomb(PreviousSeat(started.FirstSeat));
+                    // The first player starts with it.
+                    GiveBomb(started.FirstSeat);
                     _bomb.Arm(true);
                     break;
 
                 case TurnStarted turn:
-                    // A new player's turn: the one who just finished takes the bomb.
-                    // (An extra turn for the same player doesn't move it.)
-                    if (_turnSeat is { } finished && finished != turn.Seat)
-                        GiveBomb(finished);
-                    _turnSeat = turn.Seat;
+                    // Whoever's turn it is holds the bomb. (An extra turn for the same player doesn't move it.)
+                    GiveBomb(turn.Seat);
                     break;
 
                 case GameOver over:
+                    // The last player out hands it to the one left holding cards (PlayExplosion moves it there).
                     _pendingExplosion = over.Loser;
                     break;
             }
@@ -432,14 +430,13 @@ public partial class GameDirector : Node3D
         _bomb.SetPileSize(_engine.State.PlayPile.Count);
     }
 
-    private void GiveBomb(int seat) =>
-        _bomb?.MoveTo(_layout.BombSpot(seat), 0.45 * GameSettings.SpeedFactor);
-
-    private int PreviousSeat(int seat)
+    private void GiveBomb(int seat)
     {
-        int players = _layout.Players;
-        int direction = _engine?.State.Direction ?? 1;
-        return ((seat - direction) % players + players) % players;
+        if (_bomb is null || _bombSeat == seat)
+            return;
+
+        _bombSeat = seat;
+        _bomb.MoveTo(_layout.BombSpot(seat), 0.45 * GameSettings.SpeedFactor);
     }
 
     /// <summary>Bomb to the loser, frantic beeping, then the blast: flash, shake, and a reaction.</summary>

@@ -4,7 +4,7 @@ using Godot;
 namespace LeftHolding.Game;
 
 /// <summary>
-/// The bomb: passed to whoever just finished their turn, and set off on the player left holding cards.
+/// The bomb: held by whoever's turn it is, and set off on the player left holding cards.
 /// Purely presentation; nothing in the rules depends on it.
 ///
 /// While armed it beeps (with a red blink), faster as the play pile grows. The rate never goes back
