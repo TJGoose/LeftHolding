@@ -106,12 +106,41 @@ public sealed class TableLayout
     public Transform3D DrawPile(int index) =>
         new(FaceDownBasis, new Vector3(-0.22f, TableTop + CardY + index * CardView.Thickness, 0f));
 
-    public Transform3D PlayPile(int index, int cardId)
+    /// <summary>How many cards from the top of the play pile fan out when it's hovered.</summary>
+    public const int PileFanCount = 4;
+
+    /// <summary>Spacing between fanned pile cards.</summary>
+    private const float PileFanSpacing = 0.075f;
+
+    /// <param name="fanSlot">
+    /// -1 normally. When the pile is hovered, the top <see cref="PileFanCount"/> cards get a slot
+    /// (0 = oldest of them, <paramref name="fanCount"/>-1 = top card) and fan out in a row toward the
+    /// local player, lifted, tilted toward the camera and enlarged, so you can see what's under a See-through.
+    /// </param>
+    public Transform3D PlayPile(int index, int cardId, int fanSlot = -1, int fanCount = 0)
     {
+        if (fanSlot >= 0 && fanCount > 0)
+        {
+            var position = new Vector3(
+                (fanSlot - (fanCount - 1) / 2f) * PileFanSpacing,
+                TableTop + 0.07f + fanSlot * 0.002f,
+                0.06f);
+            var basis = ShowToLocalPlayer.Scaled(Vector3.One * 1.3f);
+            return new Transform3D(basis, position);
+        }
+
         float jitter = Mathf.DegToRad((cardId * 37 % 21) - 10);
         return new Transform3D(new Basis(Vector3.Up, jitter) * FaceUpBasis,
             new Vector3(0f, TableTop + CardY + index * CardView.Thickness, 0f));
     }
+
+    /// <summary>
+    /// Invisible hover zone over the pile and the space its fan opens into, so the fan stays open while
+    /// the pointer is anywhere over it (the cards themselves move away from where they were).
+    /// </summary>
+    public Transform3D PileHoverZone => new(Basis.Identity, new Vector3(0f, TableTop + 0.01f, 0.03f));
+
+    public static Vector3 PileHoverZoneSize => new(PileFanCount * PileFanSpacing + 0.06f, 0.02f, 0.2f);
 
     public Transform3D BurnPile(int index) =>
         new(new Basis(Vector3.Up, Mathf.Pi / 2f) * FaceDownBasis,
@@ -122,8 +151,11 @@ public sealed class TableLayout
     /// <summary>How much a focused (hovered) card in the hand grows.</summary>
     private const float HandFocusScale = 1.25f;
 
-    /// <summary>How much a focused card on the table (face-up / face-down row) grows.</summary>
+    /// <summary>How much a focused card on the table (your face-up / face-down row) grows.</summary>
     private const float TableFocusScale = 1.12f;
+
+    /// <summary>Opponents' face-up cards are further away, so they zoom more and lift higher.</summary>
+    private const float OpponentFocusScale = 1.6f;
 
     /// <param name="focused">Hovered: lifts a little off the table and grows slightly.</param>
     public Transform3D FaceDown(int seat, int index, bool focused = false) =>
@@ -131,11 +163,27 @@ public sealed class TableLayout
             new Vector3(RowX(index, 3, 0.075f), CardY + (focused ? 0.02f : 0f), -0.24f),
             focused ? FaceDownBasis.Scaled(Vector3.One * TableFocusScale) : FaceDownBasis);
 
-    /// <param name="focused">Hovered: lifts a little off the table and grows slightly.</param>
-    public Transform3D FaceUp(int seat, int index, bool focused = false) =>
-        InSeat(seat,
-            new Vector3(RowX(index, 3, 0.075f), CardY + 0.004f + (focused ? 0.02f : 0f), -0.255f),
-            focused ? FaceUpBasis.Scaled(Vector3.One * TableFocusScale) : FaceUpBasis);
+    /// <summary>Tilt (toward the local player) of cards held up for a closer look: fanned pile, opponents' face-ups.</summary>
+    private static readonly Basis ShowToLocalPlayer = new(Vector3.Right, Mathf.DegToRad(40f));
+
+    /// <param name="focused">
+    /// Hovered: lifts off the table and grows. Opponents' cards (further away) zoom more and turn to face
+    /// the local player, the same way as the fanned pile, so they read the right way up.
+    /// </param>
+    public Transform3D FaceUp(int seat, int index, bool focused = false)
+    {
+        var rest = new Vector3(RowX(index, 3, 0.075f), CardY + 0.004f, -0.255f);
+
+        if (!focused)
+            return InSeat(seat, rest, FaceUpBasis);
+
+        if (seat == 0)
+            return InSeat(seat, rest + new Vector3(0f, 0.02f, 0f), FaceUpBasis.Scaled(Vector3.One * TableFocusScale));
+
+        // Opponent: stay over its spot, lift, and face seat 0 (seat 0's frame is the world frame).
+        var spot = InSeat(seat, rest, FaceUpBasis).Origin;
+        return new Transform3D(ShowToLocalPlayer.Scaled(Vector3.One * OpponentFocusScale), spot + new Vector3(0f, 0.06f, 0f));
+    }
 
     /// <summary>Opponents hold cards upright, faces toward themselves.</summary>
     public Transform3D OpponentHand(int seat, int index, int count)

@@ -94,9 +94,11 @@ the deck proposal and the Python balancing sim.
 - Game timing uses game-time timers (`CreateTimer(seconds, processAlways: false)`) so pausing works;
   bot delays scale with `GameSettings.SpeedFactor`; bots wait for power popups to be read.
 - Turn loops are `async` with a generation counter; check it after every await (new game / quit).
-- Hover focus: `GameDirector` ray-casts under the mouse every physics frame; focusable cards (your raised
-  hand; the face-up/face-down row you're playing from) get a focused pose from `TableLayout` and an
-  enlarged click area (`CardView.SetFocused`) so lifting them doesn't make the focus flicker.
+- Hover focus: `GameDirector` ray-casts under the mouse every physics frame. Focusable: your raised hand,
+  any face-up card (opponents' zoom more), your face-down row when playing from it, and the play pile
+  (its top 4 cards fan out; an invisible `PileHoverZone` keeps the fan open). Focused poses come from
+  `TableLayout`; `CardView.SetFocused` enlarges the click area so lifting doesn't flicker. Hover is
+  local only and never goes through the engine, so other players will never see it.
 
 ## Godot gotchas we've hit
 
