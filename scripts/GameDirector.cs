@@ -682,7 +682,7 @@ public partial class GameDirector : Node3D
         {
             Phase.ChoosingFaceUp => "Setup",
             Phase.Finished => "Game over",
-            _ => state.CurrentSeat == LocalSeat ? "YOUR TURN" : $"Seat {state.CurrentSeat} is thinking...",
+            _ => state.CurrentSeat == LocalSeat ? "YOUR TURN" : $"Player {state.CurrentSeat} is thinking...",
         };
         string beat = state.PileValue == 0 ? "anything" : state.PileValue.ToString();
         Hud.SetStatus($"{turn}    Beat: {beat}    Draw pile: {state.DrawPile.Count}    Burned: {state.BurnPile.Count}    Direction: {(state.Direction > 0 ? "+1" : "-1")}");
@@ -726,6 +726,10 @@ public partial class GameDirector : Node3D
 
         if (EventText.PowerEffect(events, LocalSeat, _engine.State.PileValue) is { } popup)
             Hud.ShowPowerPopup(popup.Title, popup.Detail);
+
+        // Another player picked up: red notice. Same queue, so bots wait for it to be read too.
+        if (EventText.PickUpNotice(events, LocalSeat) is { } pickUp)
+            Hud.ShowPowerPopup(pickUp.Title, pickUp.Detail, PowerPopup.Red);
     }
 
     private void LogEvents(IEnumerable<GameEvent> events)

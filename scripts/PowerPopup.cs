@@ -5,8 +5,8 @@ using Godot;
 namespace LeftHolding.Game;
 
 /// <summary>
-/// Centre-screen notice when a power card (or four of a kind) takes effect: a big title and one
-/// line of detail. Popups queue and show one after another, each long enough to read.
+/// Centre-screen notice when a power card (or four of a kind) takes effect, or another player picks up:
+/// a big title and one line of detail, in an accent colour (gold by default; red for pickups). Popups queue and show one after another, each long enough to read.
 /// GameDirector holds bot turns back until the current popup has been read
 /// (<see cref="SecondsUntilRead"/>), so the queue stays in step with the game.
 /// Clicks pass straight through.
@@ -21,7 +21,11 @@ public partial class PowerPopup : CenterContainer
     /// <summary>Time from appearing until it starts to fade, i.e. the time it's fully readable.</summary>
     private const double ReadSeconds = PopInSeconds + HoldSeconds;
 
-    private readonly Queue<(string Title, string Detail)> _queue = new();
+    public static readonly Color Gold = new(0.98f, 0.78f, 0.25f);
+    public static readonly Color Red = new(1f, 0.32f, 0.28f);
+
+    private readonly Queue<(string Title, string Detail, Color Accent)> _queue = new();
+    private StyleBoxFlat _box = null!;
     private Label _title = null!;
     private Label _detail = null!;
     private Tween? _tween;
@@ -54,12 +58,12 @@ public partial class PowerPopup : CenterContainer
         Visible = false;
 
         var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        var box = new StyleBoxFlat { BgColor = new Color(0.08f, 0.08f, 0.1f, 0.85f) };
-        box.SetCornerRadiusAll(14);
-        box.SetContentMarginAll(22f);
-        box.BorderColor = new Color(0.98f, 0.78f, 0.25f);
-        box.SetBorderWidthAll(3);
-        panel.AddThemeStyleboxOverride("panel", box);
+        _box = new StyleBoxFlat { BgColor = new Color(0.08f, 0.08f, 0.1f, 0.85f) };
+        _box.SetCornerRadiusAll(14);
+        _box.SetContentMarginAll(22f);
+        _box.BorderColor = Gold;
+        _box.SetBorderWidthAll(3);
+        panel.AddThemeStyleboxOverride("panel", _box);
         AddChild(panel);
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -68,7 +72,7 @@ public partial class PowerPopup : CenterContainer
 
         _title = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _title.AddThemeFontSizeOverride("font_size", 64);
-        _title.AddThemeColorOverride("font_color", new Color(0.98f, 0.78f, 0.25f));
+        _title.AddThemeColorOverride("font_color", Gold);
         column.AddChild(_title);
 
         _detail = new Label { HorizontalAlignment = HorizontalAlignment.Center };
@@ -77,9 +81,10 @@ public partial class PowerPopup : CenterContainer
     }
 
     /// <summary>Queues a popup; it shows straight away if nothing else is showing.</summary>
-    public void Pop(string title, string detail)
+    /// <param name="accent">Border and title colour; defaults to <see cref="Gold"/>.</param>
+    public void Pop(string title, string detail, Color? accent = null)
     {
-        _queue.Enqueue((title, detail));
+        _queue.Enqueue((title, detail, accent ?? Gold));
         if (_tween is null || !_tween.IsValid())
             ShowNext();
     }
@@ -102,8 +107,10 @@ public partial class PowerPopup : CenterContainer
             return;
         }
 
-        var (title, detail) = _queue.Dequeue();
+        var (title, detail, accent) = _queue.Dequeue();
         _title.Text = title;
+        _box.BorderColor = accent;
+        _title.AddThemeColorOverride("font_color", accent);
         _detail.Text = detail;
 
         Visible = true;

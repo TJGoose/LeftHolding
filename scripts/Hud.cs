@@ -272,7 +272,7 @@ public partial class Hud : CanvasLayer
     public void SetStatus(string text) => _status.Text = text;
 
     /// <summary>Queues a centre-screen notice for a power card effect; each shows in turn and fades by itself.</summary>
-    public void ShowPowerPopup(string title, string detail) => _powerPopup.Pop(title, detail);
+    public void ShowPowerPopup(string title, string detail, Color? accent = null) => _powerPopup.Pop(title, detail, accent);
 
     public void ClearPowerPopups() => _powerPopup.Clear();
 
