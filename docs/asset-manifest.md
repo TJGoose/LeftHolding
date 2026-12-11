@@ -104,4 +104,4 @@ Later:
 | UI-SETUP | `scripts/SinglePlayerSetup.cs` | Single-player setup screen (player count 2–6, deck size, same-rank burn rule, Start game, Back). Same placeholder look as the menu, shared via `scripts/MenuStyle.cs`. | ⬜ |
 | UI-FONT | `assets/ui/` | Title and body fonts (check the licence allows commercial use). | ⬜ |
 | UI-POPUP | `scripts/PowerPopup.cs` | Centre-screen power-card notice (title + one line, pops in and fades in ~1 s). Currently a dark rounded panel with amber text; could become per-card artwork/icons. | ⬜ |
-| UI-HUD | `scripts/Hud.cs` | In-game HUD. Currently a debug overlay. | ⬜ |
+| UI-HUD | `scripts/Hud.cs`, `scripts/GameLogPanel.cs` | In-game HUD. Currently a debug overlay, plus a collapsible game log panel in the bottom-left corner (header bar + arrow, closed by default). | ⬜ |

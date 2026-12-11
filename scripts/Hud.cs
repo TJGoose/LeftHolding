@@ -9,7 +9,7 @@ public partial class Hud : CanvasLayer
     private Label _status = null!;
     private Label _hint = null!;
     private Label _error = null!;
-    private RichTextLabel _log = null!;
+    private GameLogPanel _logPanel = null!;
     private Label _controls = null!;
     private HBoxContainer _playRow = null!;
     private Button _play = null!;
@@ -40,17 +40,12 @@ public partial class Hud : CanvasLayer
         panel.AddChild(_hint);
         panel.AddChild(_error);
 
-        _log = new RichTextLabel
-        {
-            CustomMinimumSize = new Vector2(460f, 240f),
-            ScrollFollowing = true,
-            BbcodeEnabled = false,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        panel.AddChild(_log);
-
         _controls = new Label();
         panel.AddChild(_controls);
+
+        // Game log: collapsible panel in the bottom-left corner, closed by default.
+        _logPanel = new GameLogPanel();
+        AddChild(_logPanel);
 
         // These stand on their own under the player's hand (same spot; only one shows at a time).
         // Positioned by GameDirector.
@@ -135,7 +130,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Game log / controls reminder visibility, and key names in the reminder.</summary>
     private void ApplySettings()
     {
-        _log.Visible = GameSettings.ShowGameLog;
+        _logPanel.Visible = GameSettings.ShowGameLog;
         _controls.Visible = GameSettings.ShowControlsHint;
         _controls.Text =
             $"Left click: select / flip cards.  {InputActions.KeyName(InputActions.ToggleHand)}: raise / lower hand.  " +
@@ -290,9 +285,9 @@ public partial class Hud : CanvasLayer
 
     public void ClearError() => _error.Text = "";
 
-    public void Log(string line) => _log.AppendText(line + "\n");
+    public void Log(string line) => _logPanel.Append(line);
 
-    public void ClearLog() => _log.Clear();
+    public void ClearLog() => _logPanel.Clear();
 
     /// <param name="play">Play selected is clickable.</param>
     /// <param name="pickUp">Pick up pile is clickable.</param>
