@@ -94,6 +94,9 @@ the deck proposal and the Python balancing sim.
 - Game timing uses game-time timers (`CreateTimer(seconds, processAlways: false)`) so pausing works;
   bot delays scale with `GameSettings.SpeedFactor`; bots wait for power popups to be read.
 - Turn loops are `async` with a generation counter; check it after every await (new game / quit).
+- Hover focus: `GameDirector` ray-casts under the mouse every physics frame; focusable cards (your raised
+  hand; the face-up/face-down row you're playing from) get a focused pose from `TableLayout` and an
+  enlarged click area (`CardView.SetFocused`) so lifting them doesn't make the focus flicker.
 
 ## Godot gotchas we've hit
 

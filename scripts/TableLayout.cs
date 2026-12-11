@@ -119,11 +119,23 @@ public sealed class TableLayout
 
     // ---- per seat --------------------------------------------------------------------------
 
-    public Transform3D FaceDown(int seat, int index) =>
-        InSeat(seat, new Vector3(RowX(index, 3, 0.075f), CardY, -0.24f), FaceDownBasis);
+    /// <summary>How much a focused (hovered) card in the hand grows.</summary>
+    private const float HandFocusScale = 1.25f;
 
-    public Transform3D FaceUp(int seat, int index) =>
-        InSeat(seat, new Vector3(RowX(index, 3, 0.075f), CardY + 0.004f, -0.255f), FaceUpBasis);
+    /// <summary>How much a focused card on the table (face-up / face-down row) grows.</summary>
+    private const float TableFocusScale = 1.12f;
+
+    /// <param name="focused">Hovered: lifts a little off the table and grows slightly.</param>
+    public Transform3D FaceDown(int seat, int index, bool focused = false) =>
+        InSeat(seat,
+            new Vector3(RowX(index, 3, 0.075f), CardY + (focused ? 0.02f : 0f), -0.24f),
+            focused ? FaceDownBasis.Scaled(Vector3.One * TableFocusScale) : FaceDownBasis);
+
+    /// <param name="focused">Hovered: lifts a little off the table and grows slightly.</param>
+    public Transform3D FaceUp(int seat, int index, bool focused = false) =>
+        InSeat(seat,
+            new Vector3(RowX(index, 3, 0.075f), CardY + 0.004f + (focused ? 0.02f : 0f), -0.255f),
+            focused ? FaceUpBasis.Scaled(Vector3.One * TableFocusScale) : FaceUpBasis);
 
     /// <summary>Opponents hold cards upright, faces toward themselves.</summary>
     public Transform3D OpponentHand(int seat, int index, int count)
@@ -137,7 +149,11 @@ public sealed class TableLayout
     /// The local player's hand. Raised: fanned near the table edge, tilted toward the camera.
     /// Lowered: face down, flat on the table just in front of the player.
     /// </summary>
-    public Transform3D LocalHand(int seat, int index, int count, bool selected, bool lowered)
+    /// <param name="focusedIndex">
+    /// Index of the hovered card (raised hand only), or -1. It rises, comes toward the camera and grows;
+    /// its neighbours slide apart so it isn't covered.
+    /// </param>
+    public Transform3D LocalHand(int seat, int index, int count, bool selected, bool lowered, int focusedIndex = -1)
     {
         if (lowered)
         {
@@ -151,7 +167,25 @@ public sealed class TableLayout
             RowX(index, count, spacing),
             0.07f + index * 0.0008f + (selected ? 0.025f : 0f),
             -0.14f + index * 0.0015f);
-        return InSeat(seat, local, new Basis(Vector3.Right, Mathf.DegToRad(55f)));
+        var basis = new Basis(Vector3.Right, Mathf.DegToRad(55f));
+
+        if (focusedIndex >= 0 && focusedIndex < count)
+        {
+            if (index == focusedIndex)
+            {
+                // Up and toward the player (+Z in the seat frame), in front of its neighbours.
+                local += new Vector3(0f, 0.035f, 0.035f);
+                basis = basis.Scaled(Vector3.One * HandFocusScale);
+            }
+            else
+            {
+                // Make room: push neighbours away from the focused card, more when the hand is crowded.
+                float push = Mathf.Max(0f, CardView.Width * 0.7f - spacing) + spacing * 0.15f;
+                local.X += Mathf.Sign(index - focusedIndex) * push;
+            }
+        }
+
+        return InSeat(seat, local, basis);
     }
 
     private Transform3D InSeat(int seat, Vector3 local, Basis basis) =>
