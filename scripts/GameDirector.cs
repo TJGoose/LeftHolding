@@ -640,10 +640,14 @@ public partial class GameDirector : Node3D
             var view = _cards[card.Id];
             // A lowered hand shows only plain card backs: no selection or playable tint.
             bool hiddenHand = zone == CardSource.Hand && _handLowered;
-            bool playingFrom = !hiddenHand && myTurn && zone is not null && zone == activeSource &&
-                               zone != CardSource.FaceDown;
+            // Cards you'll play from next (not face-down: you don't know those). Too-low ones are crossed
+            // out all game long, following the pile on everyone's turn; the green "playable" rim is
+            // only shown on your turn, when you can act on it.
+            bool playingFrom = !hiddenHand && state.Phase == Phase.Playing && !me.IsOut && zone is not null &&
+                               zone == activeSource && zone != CardSource.FaceDown;
             bool canPlay = PlayRules.CanPlayOn(card, state.PileValue);
-            view.SetState(revealed, !hiddenHand && _selected.Contains(card.Id), playable: playingFrom && canPlay,
+            view.SetState(revealed, !hiddenHand && _selected.Contains(card.Id),
+                playable: playingFrom && myTurn && canPlay,
                 blocked: playingFrom && !canPlay);
             view.MoveTo(target, seconds);
         }

@@ -92,8 +92,8 @@ Later: first-person paws for the local player (`CHAR-HANDS`).
 504 × 704 px each (drawn for a 63 × 88 mm card; in game cards are 10% bigger, `CardView.SizeScale`), corners rounded to match the card mesh (radius 4 mm = 32 px).
 `CardView` builds a rounded slab in code: face art on top (+Y; the top of the image is the card's -Z
 end, the far edge for its owner), the back underneath, a dark edge, and a yellow (selected) or green
-(playable) rim just outside the edge. On your turn, cards in the row you're playing from that are too
-low for the pile get a red cartoon X (drawn in code) and a slight grey tint. Paths are in `AssetManifest.CardFacePath` / `CardBackPath` /
+(playable) rim just outside the edge. Cards in the row you're playing from that are too low for the
+pile get a red cartoon X, updated on every player's turn, (drawn in code) and a slight grey tint. Paths are in `AssetManifest.CardFacePath` / `CardBackPath` /
 `CardHiddenFacePath`. Without the art, the old grey slab with printed values is used.
 
 | ID | Path | Notes | Status |

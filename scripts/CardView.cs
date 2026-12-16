@@ -201,7 +201,8 @@ public partial class CardView : Node3D
 
     /// <param name="revealed">The local player may see this card's face. Otherwise the face shows nothing.</param>
     /// <param name="blocked">
-    /// It's your turn and this card is one you're playing from, but it's too low for the pile: red cross.
+    /// This card is in the set you play from, but it's too low for the pile right now: red cross
+    /// (shown on every player's turn).
     /// </param>
     public void SetState(bool revealed, bool selected, bool playable, bool blocked = false)
     {
