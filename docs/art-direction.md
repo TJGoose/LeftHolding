@@ -13,7 +13,7 @@ ceiling gun turret, which shoots the last one left holding cards in the face.
    For almost the whole game nothing bad happens.
 2. **Sudden slapstick gore at the end.** The contrast is the joke. The ending is quick, over the top and
    cartoony (bright red, splats, bits flying), never realistic or lingering.
-3. **Readable at a glance.** The table, cards and cannon read clearly from the seated view; bold
+3. **Readable at a glance.** The table, cards and turret read clearly from the seated view; bold
    outlines and flat colour help.
 
 ## Originality
