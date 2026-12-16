@@ -17,7 +17,8 @@ public partial class Hud : CanvasLayer
     private Tween? _pickUpPulse;
     private PowerPopup _powerPopup = null!;
     private ColorRect _whiteFlash = null!;
-    private ColorRect _blackout = null!;
+    private TextureRect _splatter = null!;
+    private Tween? _splatterTween;
     private Button _confirm = null!;
     private HBoxContainer _gameOverRow = null!;
 
@@ -87,9 +88,20 @@ public partial class Hud : CanvasLayer
         mainMenu.Pressed += () => MainMenuPressed?.Invoke();
         _gameOverRow.AddChild(mainMenu);
 
-        // Full-screen overlays for the bomb going off; added last so they cover everything.
+        // Full-screen overlays for the turret's shot; added last so they cover everything.
+        _splatter = new TextureRect
+        {
+            Texture = ResourceLoader.Exists(AssetManifest.SplatterTexture)
+                ? GD.Load<Texture2D>(AssetManifest.SplatterTexture)
+                : null,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            Modulate = new Color(1f, 1f, 1f, 0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        AddChild(_splatter);
+        _splatter.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _whiteFlash = Overlay(Colors.White);
-        _blackout = Overlay(Colors.Black);
 
         ApplySettings();
         GameSettings.Changed += ApplySettings;
@@ -97,7 +109,7 @@ public partial class Hud : CanvasLayer
 
     public override void _ExitTree() => GameSettings.Changed -= ApplySettings;
 
-    /// <summary>Bright flash for the explosion.</summary>
+    /// <summary>Bright flash for the shot.</summary>
     public void FlashWhite()
     {
         var tween = CreateTween();
@@ -105,13 +117,48 @@ public partial class Hud : CanvasLayer
         tween.TweenProperty(_whiteFlash, "modulate:a", 0f, 0.6);
     }
 
-    /// <summary>Screen goes dark for a moment (you were holding the bomb). Takes about 2 s.</summary>
-    public void BlackOut()
+    /// <summary>
+    /// You were shot: red cartoon splatter (UI-SPLATTER) slaps onto the screen, slides down as it
+    /// drips, then fades. Takes about 3.5 s. Without the texture, a plain red flash.
+    /// </summary>
+    public void Splatter()
     {
-        var tween = CreateTween();
-        tween.TweenProperty(_blackout, "modulate:a", 1f, 0.25);
-        tween.TweenInterval(0.9);
-        tween.TweenProperty(_blackout, "modulate:a", 0f, 0.8);
+        if (_splatter.Texture is null)
+        {
+            var red = Overlay(new Color(0.8f, 0.05f, 0.1f));
+            var flash = CreateTween();
+            flash.TweenProperty(red, "modulate:a", 0.85f, 0.05);
+            flash.TweenInterval(1.0);
+            flash.TweenProperty(red, "modulate:a", 0f, 1.5);
+            flash.TweenCallback(Callable.From(red.QueueFree));
+            return;
+        }
+
+        var size = GetViewport().GetVisibleRect().Size;
+        _splatter.PivotOffset = size / 2f;
+        _splatter.Position = Vector2.Zero;
+        _splatter.Scale = new Vector2(1.12f, 1.12f);
+        _splatter.Modulate = Colors.White;
+
+        _splatterTween?.Kill();
+        var tween = _splatterTween = CreateTween().SetParallel();
+        // Splat: lands slightly big and settles.
+        tween.TweenProperty(_splatter, "scale", Vector2.One, 0.18)
+            .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        // Drips: the whole splat slides slowly down the screen...
+        tween.TweenProperty(_splatter, "position:y", size.Y * 0.08f, 3.4)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        // ...and fades after a moment.
+        tween.TweenProperty(_splatter, "modulate:a", 0f, 1.8).SetDelay(1.6);
+    }
+
+    /// <summary>Removes any splatter still on screen (new game).</summary>
+    public void ClearSplatter()
+    {
+        _splatterTween?.Kill();
+        _splatter.Modulate = new Color(1f, 1f, 1f, 0f);
+        _splatter.Position = Vector2.Zero;
+        _splatter.Scale = Vector2.One;
     }
 
     private ColorRect Overlay(Color colour)

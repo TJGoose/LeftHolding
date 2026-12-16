@@ -97,11 +97,14 @@ public sealed class TableLayout
 
     // ---- piles (world space) ---------------------------------------------------------------
 
-    /// <summary>Where the bomb sits in front of a seat: on the table, to that player's right.</summary>
-    public Transform3D BombSpot(int seat) => InSeat(seat, new Vector3(0.34f, 0f, -0.13f), Basis.Identity);
+    /// <summary>Where the turret hangs from: the ceiling point above the table centre (its gun pivots ~0.47 m lower).</summary>
+    public static readonly Vector3 TurretMount = new(0f, 2.05f, 0f);
 
-    /// <summary>Where the bomb waits during setup, before anyone has taken a turn.</summary>
-    public Transform3D BombSetupSpot => new(Basis.Identity, new Vector3(0f, TableTop, 0.18f));
+    /// <summary>
+    /// A standing chipmunk's face, in its own frame (origin at the floor, +Z toward the table):
+    /// head centre is ~0.96 m up; aim a little in front of it, at the muzzle.
+    /// </summary>
+    public static readonly Vector3 ChipmunkFaceSpot = new(0f, 0.97f, 0.25f);
 
     public Transform3D DrawPile(int index) =>
         new(FaceDownBasis, new Vector3(-0.22f, TableTop + CardY + index * CardView.Thickness, 0f));

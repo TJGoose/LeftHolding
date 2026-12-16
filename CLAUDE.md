@@ -2,7 +2,8 @@
 
 A 3D card game for 2–6 players (you vs computer opponents for now; online later), based on the
 shedding game known as Shithead / Palace. Seated first-person at a round table, in the spirit of
-Buckshot Roulette. The last player holding cards loses, and is left holding the bomb.
+Buckshot Roulette. The last player holding cards loses, and the ceiling turret shoots them. Art style:
+cheerful cartoon chipmunks, gory cartoon ending (`docs/art-direction.md`).
 
 Solo developer (software + CGI background). Claude writes the code and, when asked, makes assets too
 (models, textures, card art, UI, simple sound effects); the developer may make some himself.
@@ -42,7 +43,9 @@ asks for them**. Rules:
 - **Placeholders stay the fallback.** Anything without a real asset still uses the labelled grey
   placeholder (or the plain code-generated tone for sounds). Add every new asset to both
   `scripts/AssetManifest.cs` and `docs/asset-manifest.md`.
-- Binary files go through Git LFS (see `.gitattributes`).
+- Exported assets (`.glb`, `.png`, `.wav`, fonts) are committed as **normal git files, not LFS** (decided
+  2026-12-16: they are small, and Claude's environment can't upload to LFS). Keep them small: no huge
+  textures, re-export only when something changed. Big source files (`.blend`, `.psd`...) stay in LFS.
 
 ## Workflow
 
@@ -84,14 +87,20 @@ scripts/                  Godot (presentation)
   Main.cs                 App root: MainMenu -> SinglePlayerSetup / SettingsMenu -> GameTable
   MainMenu.cs, SinglePlayerSetup.cs, SettingsMenu.cs, MenuStyle.cs   Menu screens (built in code)
   GameTable.cs            3D scene: room, table, lamp, camera, HUD, director; Esc -> "Are you sure?"
-  GameDirector.cs         Engine <-> table glue: turn loop, bots, input, card layout, bomb, explosion
+  GameDirector.cs         Engine <-> table glue: turn loop, bots, input, card layout, turret, ending
   TableLayout.cs          All positions; table radius scales with player count; camera poses
-  CardView.cs, Bomb.cs    Card slab; the bomb (sphere placeholder, beeping, arc moves)
+  CardView.cs             Card slab
+  Turret.cs               Ceiling turret: swivels to the current player (servo + clicks), fires at the end
+  ToonStyle.cs, ChipmunkFace.cs, Gore.cs   Cel shading/outlines for chipmunks; expression texture swaps; red splash
   Hud.cs, PowerPopup.cs, EventText.cs   HUD, buttons under the hand, power-card popups, log text
   SeatedCamera.cs         Seated view (right-drag look), Tab overhead view, shake
   GameSettings.cs, InputActions.cs      Saved settings (user://settings.cfg), rebindable keys
   Placeholder.cs, AssetManifest.cs      Grey placeholders that swap for real assets by path
-docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations
+docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, who made it, Steam AI disclosure
+docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original designs)
+tools/blender/            Blender Python: chipmunk.py, turret.py, common.py, export_assets.py, render_previews.py
+tools/textures/, tools/audio/   Face decals, splatter, turret sounds (numpy)
+assets/                   Exported .glb/.png/.wav (plain git); regenerate with tools/blender/export_assets.py
 ```
 
 The claude.ai Project ("Left Holding") holds the original rules write-up, the architecture doc,
@@ -105,10 +114,9 @@ the deck proposal and the Python balancing sim.
   can be played together. All copies of a value in a row burn the pile (adjustable: Off or 4..copies).
 - Hand refills to 3 while the draw pile lasts; then face-up cards; then face-down cards blind.
 - Deck per players: 52 (2–3), 66 (4), 76 (5), 80 (6); can be raised on the setup screen, never lowered.
-- The bomb is presentation only: it sits with whoever's turn it is (at the end, the last player out
-  passes it to the one left holding cards), beeps faster as the
-  pile grows (the rate never drops: it follows the biggest pile so far, so pickups/burns don't slow it;
-  silent only before the first card), and explodes on the loser.
+- The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks, that chipmunk
+  looks nervous) and at the end turns on the loser and fires (opponent: X-eyes, red splash, topples;
+  you: screen splatter).
 
 ## UI / Godot conventions
 

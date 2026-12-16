@@ -60,8 +60,7 @@ tunable through `RuleSet` (deck size per player count, burn behaviour, 2-player 
   deck, 5 with 66, 6 with 76/80); adjustable on the setup screen (Off, or 4 up to that).
 - Hands refill to 3 while the draw pile lasts. Then play your face-up cards, then flip face-down
   cards blind. A failed flip picks up the pile plus that card.
-- The last player holding cards loses, and is left holding the bomb. The bomb sits with whoever's
-  turn it is, beeps faster as the pile grows (and never slows down again), and when the last player
-  gets out it passes to the loser and goes off.
+- The last player holding cards loses. A sentry turret hangs over the table and swivels to aim at
+  whoever's turn it is; when the last player gets out it turns on the loser and shoots them.
 - Deck scales with players: 52 cards for 2–3 players, 66 for 4, 76 for 5, 80 for 6. It can be
   raised (never lowered) on the setup screen.

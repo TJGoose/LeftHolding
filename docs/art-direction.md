@@ -62,7 +62,7 @@ Up to 5 opponents (plus the player's own paws later). One shared body, told apar
 A cosy den inside a hollow tree: warm wood walls, a **tree-stump table** with a polished top, mushroom
 stools as seats, little hanging lights. Warm browns and greens with pops of red and yellow.
 
-## The ceiling turret (replaces the bomb)
+## The ceiling turret (replaced the bomb)
 
 - An original, **realistic-looking military sentry turret** hanging from the ceiling over the middle of
   the table: heavy ceiling plate, hydraulic mast, geared swivel ring, yoke, an armoured receiver with a
@@ -72,8 +72,7 @@ stools as seats, little hanging lights. Warm browns and greens with pops of red 
   clash with the cute cel-shaded chipmunks is the joke.
 - It **swivels to aim at whoever's turn it is**, tilting down at them (three moving parts: mount,
   swivel, gun).
-- **Tension:** servo whirr + ratchet clicks as it tracks, and a targeting beep that speeds up as the
-  pile grows. _(To confirm.)_
+- **Tension:** servo whirr + ratchet clicks as it tracks. No beeps (decided).
 - **The ending:** it locks onto the loser, red eye flaring, then fires: muzzle flash, camera shake.
 
 ## The ending (gore)
@@ -81,7 +80,7 @@ stools as seats, little hanging lights. Warm browns and greens with pops of red 
 - **Opponent loses:** shot in the face by the turret. Cartoon red splash, a few flying bits, the chipmunk goes
   stiff with X-eyes and topples off their stool. Everyone else freezes mid-smile for a beat.
 - **You lose:** the turret turns to your camera, BANG, screen splatter that drips and fades.
-- Bright cartoon red only, quick, no realism. _(Level to confirm.)_
+- Bright cartoon red only, quick, no realism. (This level agreed for now.)
 - Steam: needs the violence/gore mature-content answers in the content survey.
 
 ## Cards
@@ -108,9 +107,7 @@ stools as seats, little hanging lights. Warm browns and greens with pops of red 
 
 ## Open questions
 
-- Tension sound: fuse sizzle + ratchet (proposed), or keep beeps?
-- Gore level: as above, more, or less?
-- Chipmunk names and accessories: keep, change?
+- Settled: servo + clicks only (no beeps); gore level as above for now; names and accessories kept for now.
 - The player's own paws: show them holding the cards later?
 
 ## Previews
