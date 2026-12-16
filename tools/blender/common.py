@@ -1,0 +1,363 @@
+"""Shared helpers for Left Holding asset scripts (Blender 5.x, run headless via the `bpy` module).
+
+Look: cel-shaded flat colours (Toon BSDF + a little emission so colours stay bright) and bold dark
+outlines made with an inverted hull (Solidify + a backface-only outline material, works in Cycles).
+
+Blender axes: Z up, characters face -Y. glTF export converts to Godot's Y-up with fronts on +Z.
+"""
+import math
+
+import bpy  # must come first: it makes bmesh / mathutils importable
+import bmesh
+from mathutils import Vector
+
+OUTLINE_NAME = "Outline"
+
+
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def hex_colour(value: str, alpha: float = 1.0):
+    value = value.lstrip("#")
+    r, g, b = (int(value[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+    # sRGB -> linear
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+    return (*lin, alpha)
+
+
+def toon_material(name: str, colour: str, glow: float = 0.6):
+    """Cel-shaded material: Toon diffuse (hard light/shadow bands) mixed with flat emission."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    toon = nodes.new("ShaderNodeBsdfToon")
+    toon.component = "DIFFUSE"
+    toon.inputs["Size"].default_value = 0.7
+    toon.inputs["Smooth"].default_value = 0.04
+    toon.inputs["Color"].default_value = hex_colour(colour)
+    emit = nodes.new("ShaderNodeEmission")
+    emit.inputs["Color"].default_value = hex_colour(colour)
+    emit.inputs["Strength"].default_value = 1.0
+    mix = nodes.new("ShaderNodeMixShader")
+    mix.inputs["Fac"].default_value = glow
+    links.new(toon.outputs["BSDF"], mix.inputs[1])
+    links.new(emit.outputs["Emission"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    mat.diffuse_color = hex_colour(colour)  # also used as the glTF base colour fallback
+    return mat
+
+
+def metal_material(name: str, colour: str, metallic: float = 0.85, roughness: float = 0.45,
+                   emission: str | None = None, emission_strength: float = 4.0):
+    """Realistic (non-toon) material for the turret: deliberately clashes with the cartoon world."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = hex_colour(colour)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    if emission is not None:
+        bsdf.inputs["Emission Color"].default_value = hex_colour(emission)
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
+    mat.diffuse_color = hex_colour(colour)
+    return mat
+
+
+def hazard_material(name="hazard_stripes", scale=14.0):
+    """Yellow/black diagonal warning stripes (procedural, from object coordinates)."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 0.55
+    coords = nodes.new("ShaderNodeTexCoord")
+    wave = nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "DIAGONAL"
+    wave.inputs["Scale"].default_value = scale
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    ramp.color_ramp.elements[0].color = hex_colour("1b1b1b")
+    ramp.color_ramp.elements[1].position = 0.5
+    ramp.color_ramp.elements[1].color = hex_colour("f2c230")
+    links.new(coords.outputs["Object"], wave.inputs["Vector"])
+    links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    mat.diffuse_color = hex_colour("f2c230")
+    return mat
+
+
+def box(name, size, location=(0, 0, 0), material=None, rotation=(0, 0, 0), bevel=0.006,
+        slope_front_top=0.0):
+    """Bevelled box. `slope_front_top` pulls the top-front edge back (in metres) for an angled,
+    armoured look. Front is -Y."""
+    sx, sy, sz = size
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= sx
+        v.co.y *= sy
+        v.co.z *= sz
+        if slope_front_top and v.co.y < 0 and v.co.z > 0:
+            v.co.y += slope_front_top
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    if material is not None:
+        mesh.materials.append(material)
+    obj.location = location
+    obj.rotation_euler = rotation
+    if bevel:
+        mod = obj.modifiers.new("Bevel", "BEVEL")
+        mod.width = bevel
+        mod.segments = 2
+        mod.limit_method = "ANGLE"
+    return obj
+
+
+def apply_modifiers(objects):
+    for obj in objects:
+        bpy.context.view_layer.objects.active = obj
+        for mod in list(obj.modifiers):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def decal_material(name: str, base_hex: str, image_path, glow: float = 0.85):
+    """Toon material whose colour is `base_hex` with an RGBA image laid over it by the image's alpha
+    (uses the mesh's UV map). Used for the chipmunk muzzle + mouth expression texture."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(image_path))
+    tex.extension = "CLIP"
+    mix_rgb = nodes.new("ShaderNodeMix")
+    mix_rgb.data_type = "RGBA"
+    mix_rgb.inputs["A"].default_value = hex_colour(base_hex)
+    links.new(tex.outputs["Alpha"], mix_rgb.inputs["Factor"])
+    links.new(tex.outputs["Color"], mix_rgb.inputs["B"])
+    toon = nodes.new("ShaderNodeBsdfToon")
+    toon.component = "DIFFUSE"
+    toon.inputs["Size"].default_value = 0.7
+    toon.inputs["Smooth"].default_value = 0.04
+    emit = nodes.new("ShaderNodeEmission")
+    mix = nodes.new("ShaderNodeMixShader")
+    mix.inputs["Fac"].default_value = glow
+    links.new(mix_rgb.outputs["Result"], toon.inputs["Color"])
+    links.new(mix_rgb.outputs["Result"], emit.inputs["Color"])
+    links.new(toon.outputs["BSDF"], mix.inputs[1])
+    links.new(emit.outputs["Emission"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    mat.diffuse_color = hex_colour(base_hex)
+    return mat
+
+
+def front_project_uvs(obj):
+    """UVs as a straight front projection of the unit sphere: u = 0.5 + x/2, v = 0.5 + z/2
+    (call before scaling is applied, i.e. right after `sphere()`)."""
+    mesh = obj.data
+    uv = mesh.uv_layers.new(name="UVMap")
+    for loop in mesh.loops:
+        co = mesh.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (0.5 + co.x * 0.5, 0.5 + co.z * 0.5)
+
+
+def outline_material():
+    """Black where the inverted hull faces the camera's side (its back faces), transparent elsewhere."""
+    if OUTLINE_NAME in bpy.data.materials:
+        return bpy.data.materials[OUTLINE_NAME]
+    mat = bpy.data.materials.new(OUTLINE_NAME)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    geo = nodes.new("ShaderNodeNewGeometry")
+    black = nodes.new("ShaderNodeEmission")
+    black.inputs["Color"].default_value = hex_colour("1b120c")
+    clear = nodes.new("ShaderNodeBsdfTransparent")
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(geo.outputs["Backfacing"], mix.inputs["Fac"])
+    links.new(black.outputs["Emission"], mix.inputs[1])
+    links.new(clear.outputs["BSDF"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    mat.diffuse_color = (0.02, 0.01, 0.0, 1.0)
+    return mat
+
+
+def sphere(name, radius, location=(0, 0, 0), scale=(1, 1, 1), material=None, segments=48, rings=24,
+           paint=None, rotation=(0, 0, 0), keep=None):
+    """UV sphere. `paint(local_unit_position) -> material or None` assigns per-face materials
+    (positions on the unit sphere, before scale), used for stripes and patches.
+    `keep(local_unit_position) -> bool` deletes faces it rejects (e.g. a half sphere for a smile)."""
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
+    if keep is not None:
+        doomed = [f for f in bm.faces if not keep(f.calc_center_median())]
+        bmesh.ops.delete(bm, geom=doomed, context="FACES")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+
+    materials = []
+
+    def slot(mat):
+        if mat not in materials:
+            materials.append(mat)
+            mesh.materials.append(mat)
+        return materials.index(mat)
+
+    if material is not None:
+        slot(material)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+        if paint is not None:
+            mat = paint(Vector(poly.center))
+            if mat is not None:
+                poly.material_index = slot(mat)
+
+    obj.scale = (radius * scale[0], radius * scale[1], radius * scale[2])
+    obj.location = location
+    obj.rotation_euler = rotation
+    return obj
+
+
+def cylinder(name, radius, depth, location=(0, 0, 0), rotation=(0, 0, 0), material=None,
+             radius_top=None, vertices=40):
+    """Cylinder / cone along local Z, centred on `location`."""
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=vertices, radius1=radius,
+                          radius2=radius if radius_top is None else radius_top, depth=depth)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    if material is not None:
+        mesh.materials.append(material)
+    # smooth the sides, keep caps flat-ish via auto smooth angle
+    for poly in mesh.polygons:
+        poly.use_smooth = abs(poly.normal.z) < 0.5
+    obj.location = location
+    obj.rotation_euler = rotation
+    return obj
+
+
+def limb(name, start, end, radius, material, radius_end=None):
+    """Capsule from `start` to `end` (a tapered cylinder with rounded ends), for arms and fingers."""
+    start, end = Vector(start), Vector(end)
+    axis = end - start
+    r_end = radius if radius_end is None else radius_end
+    tube = cylinder(f"{name}_tube", radius, axis.length, (start + end) / 2,
+                    axis.to_track_quat("Z", "Y").to_euler(), material, radius_top=r_end, vertices=24)
+    return [
+        tube,
+        sphere(f"{name}_a", radius, tuple(start), material=material, segments=24, rings=12),
+        sphere(f"{name}_b", r_end, tuple(end), material=material, segments=24, rings=12),
+    ]
+
+
+def torus(name, major, minor, location=(0, 0, 0), rotation=(0, 0, 0), material=None):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=48,
+                                     minor_segments=16, location=location, rotation=rotation)
+    obj = bpy.context.active_object
+    obj.name = name
+    if material is not None:
+        obj.data.materials.append(material)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+
+def join(objects, name):
+    """Applies transforms and joins into one mesh object."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.join()
+    joined = bpy.context.active_object
+    joined.name = name
+    return joined
+
+
+def add_outline(obj, thickness=0.012):
+    """Inverted-hull outline: a Solidify shell pushed outward with flipped normals, outline material."""
+    mats = obj.data.materials
+    mats.append(outline_material())
+    mod = obj.modifiers.new("Outline", "SOLIDIFY")
+    mod.thickness = thickness
+    mod.offset = 1.0
+    mod.use_flip_normals = True
+    mod.use_rim = False
+    mod.material_offset = len(mats) - 1
+    mod.use_quality_normals = True
+    return mod
+
+
+def setup_render(width, height, samples=48):
+    scene = bpy.context.scene
+    try:
+        scene.render.engine = "CYCLES"
+    except TypeError:
+        import addon_utils
+        addon_utils.enable("cycles", default_set=True)
+        scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+
+    world = bpy.data.worlds.new("World")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = hex_colour("fff3d6")
+    bg.inputs["Strength"].default_value = 1.0
+
+
+def add_sun(rotation_deg=(50, 0, 35), energy=3.0, colour="fff4e0"):
+    light = bpy.data.lights.new("Sun", "SUN")
+    light.energy = energy
+    light.color = hex_colour(colour)[:3]
+    light.angle = math.radians(8)
+    obj = bpy.data.objects.new("Sun", light)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
+    return obj
+
+
+def add_camera(location, target, lens=50):
+    cam_data = bpy.data.cameras.new("Camera")
+    cam_data.lens = lens
+    cam = bpy.data.objects.new("Camera", cam_data)
+    bpy.context.scene.collection.objects.link(cam)
+    cam.location = location
+    direction = Vector(target) - Vector(location)
+    cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    bpy.context.scene.camera = cam
+    return cam
+
+
+def render(path):
+    bpy.context.scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
