@@ -93,7 +93,7 @@ scripts/                  Godot (presentation)
   GameTable.cs            3D scene: room, table, lamp, camera, HUD, director; Esc -> "Are you sure?"
   GameDirector.cs         Engine <-> table glue: turn loop, bots, input, card layout, turret, ending
   TableLayout.cs          All positions; table radius scales with player count; camera poses
-  CardView.cs             Card slab
+  CardView.cs             Card: rounded slab built in code, face/back art (assets/cards/), selected/playable rim
   Turret.cs               Ceiling turret: swivels to the current player (servo + clicks), fires at the end
   ToonStyle.cs, ChipmunkFace.cs, Gore.cs   Cel shading/outlines for chipmunks; expression texture swaps; red splash
   Hud.cs, PowerPopup.cs, EventText.cs   HUD, buttons under the hand, power-card popups, log text
@@ -104,7 +104,7 @@ docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, wh
 docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original designs)
 tools/blender/            Blender Python: chipmunk.py (+ arm poses), turret.py, common.py, export_assets.py,
                           render_previews.py, render_menu.py (menu logo + posed cast -> assets/ui/menu/)
-tools/textures/, tools/audio/   Face decals, splatter, turret sounds (numpy)
+tools/textures/, tools/audio/   Face decals, splatter, card art (cards.py), turret sounds (numpy)
 assets/                   Exported .glb/.png/.wav (plain git); regenerate with tools/blender/export_assets.py
 ```
 
