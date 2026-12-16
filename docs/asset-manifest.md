@@ -10,6 +10,15 @@ January 2026 rules). Third-party assets must allow commercial use; note the sour
 When an asset moves past placeholder (🟨 or ✅), start its Notes with **Made by:** Claude / Developer /
 *source (licence)*, and if Claude made it, add it to the Steam AI disclosure list at the end of this file.
 
+Exported files are committed as normal git files (not LFS) and rebuilt by the scripts in `tools/`.
+Regenerate all models and face textures with:
+
+```
+python tools/blender/export_assets.py      # needs: pip install bpy (Blender 5.x as a module), pillow
+python tools/audio/turret_sounds.py        # needs: numpy
+python tools/textures/splatter.py          # needs: pillow
+```
+
 ## How placeholders work
 
 3D assets are declared in `scripts/AssetManifest.cs`. At runtime, `Placeholder.Spawn()` checks
@@ -29,23 +38,38 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 |---|---|---|---|---|
 | ENV-ROOM | `assets/environment/room.glb` | 8 × 0.02 × 8 | Floor/walls. Origin at floor centre, under the table. | ⬜ |
 | ENV-TABLE | `assets/environment/table.glb` | Ø1.9, 0.75 high (cylinder) | Round table. **Author it at Ø1.9 m with the playing surface at y = 0.75.** Origin at floor centre. At runtime it's scaled in X/Z only, by player count: 2p Ø1.3, 3p Ø1.4, 4p Ø1.6, 5p Ø1.8, 6p Ø1.9 (`TableLayout.RadiusFor`). Keep details that would look wrong stretched (e.g. a central pedestal) roughly round, or we can switch to one model per size later. | ⬜ |
-| ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | Hangs over table centre. Origin at bottom of shade; placed at y = 1.9. The light itself is an OmniLight3D in `Main.cs`. | ⬜ |
-| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | One per seat, 0.4 m beyond the table edge. Origin at floor centre, front +Z. | ⬜ |
+| ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | **Not placed at the moment:** the turret hangs over the table centre now. The light is an OmniLight3D in `GameTable.cs` at y = 2.6, above the turret. Little hanging lights come with the den (art direction). | ⬜ |
+| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | Your seat only, 0.4 m beyond the table edge. Origin at floor centre, front +Z. | ⬜ |
+| PROP-STOOL | `assets/environment/stool.glb` | Ø0.4, 0.45 high (cylinder) | One per chipmunk, under its feet, 0.4 m beyond the table edge. Origin at floor centre. Mushroom stool (art direction). | ⬜ |
 
 ## Props
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| PROP-BOMB | `assets/props/bomb.glb` | Ø0.12 sphere | The bomb. Sits on the table to the right of whoever's turn it is, hops to the next player in an arc, and explodes on the loser. Origin at the bottom (it rests on the table). A small red light blinks on each beep (added in code); a fuse/LED on the model would suit it. Optional anims: `idle`, `beep` (pulse). | ⬜ |
-| VFX-EXPLOSION | (particles, in code later) | n/a | Currently a white screen flash + camera shake. Real effect: smoke/sparks at the bomb. | ⬜ |
+| PROP-TURRET | `assets/props/turret.glb` | own placeholder in `Turret.cs` | **Made by:** Claude (`tools/blender/turret.py`, exported by `export_assets.py`). Original realistic sentry turret hanging over the table centre; origin at the ceiling point, hung at y = 2.05 (`TableLayout.TurretMount`). Exported at 0.6 scale (`TURRET_SCALE`, on the root node): ~0.41 m tall, ~0.25 m wide. Nodes: `TurretMount` > `TurretSwivel` (yaws) > `TurretGun` (pitches; pivot 0.28 m below the origin, barrel along +Z, muzzle ~0.43 m from the pivot). Realistic materials, no outline, no cel shading. ~11.7k tris. Hidden from the overhead view; casts no shadow. | 🟨 |
+| VFX-MUZZLE-FLASH | (light, in code) | n/a | Orange OmniLight3D flash at the muzzle + recoil, in `Turret.Fire`. | 🟨 |
+| VFX-SPLASH | (particles, in code) | n/a | Cartoon red blobs from the loser's face (`Gore.Splash`). | 🟨 |
 
 ## Characters
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| CHAR-OPPONENT | `assets/characters/opponent.glb` | 0.5 × 1.25 × 0.4 | Seated opponent, placed 0.25 m beyond the table edge (1–5 of them). Origin at floor between feet, front +Z toward table. Needs a Skeleton3D + AnimationPlayer. | ⬜ |
+| CHAR-CHIPMUNK-CHESTNUT | `assets/characters/chipmunk_chestnut.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude (`tools/blender/chipmunk.py`). Seat 1. Acorn cap. | 🟨 |
+| CHAR-CHIPMUNK-HONEY | `assets/characters/chipmunk_honey.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 2. Red neckerchief. | 🟨 |
+| CHAR-CHIPMUNK-COCOA | `assets/characters/chipmunk_cocoa.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 3. Round glasses. | 🟨 |
+| CHAR-CHIPMUNK-PEACHES | `assets/characters/chipmunk_peaches.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 4. Flower. | 🟨 |
+| CHAR-CHIPMUNK-PEBBLE | `assets/characters/chipmunk_pebble.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 5. Striped beanie. | 🟨 |
+| TEX-FACES | `assets/characters/textures/muzzle_{happy,smile,nervous,shocked,dead}.png`, `eye_{open,dead}.png`, `cheek_blush.png` | n/a | **Made by:** Claude (`tools/textures/mouths.py`, `eyes.py`, `blush.py`, baked by `export_assets.py`). Expressions are texture swaps (`ChipmunkFace.cs`) on the materials named `muzzle_*` and `eye_*`. | 🟨 |
 
-Animations needed for CHAR-OPPONENT (names matter, code will call them):
+Chipmunks: standing on a 0.45 m stool (PROP-STOOL), 0.4 m beyond the table edge, origin between the
+feet, front +Z toward the table, ~1.0 m tall with a hat (the model has scale 0.9 on its root node), head
+~0.53 m wide, face ~0.67 m above the feet (so ~1.12 m above the floor on the stool), ~7.6k tris each. Static
+for now (no skeleton yet). In game `ToonStyle.cs` makes their materials cel-shaded and turns the
+material named `Outline` (an inverted hull) into a flat dark outline, so keep those material names.
+Faces: happy normally, nervous while the turret is on them, shocked when someone is shot, dead mouth +
+X-eyes when they are shot.
+
+Animations needed for the chipmunks later (names matter, code will call them):
 
 | Animation | When |
 |---|---|
@@ -56,11 +80,11 @@ Animations needed for CHAR-OPPONENT (names matter, code will call them):
 | `pick_up` | Takes the pile |
 | `burn_react` | Pile burned |
 | `win` | Gets out |
-| `lose` | Left holding the cards: the bomb goes off on them. Placeholder: the block tips over backwards. |
+| `lose` | Left holding the cards: shot by the turret. Placeholder: the model tips over backwards. |
 
 Hand attachment: add a `BoneAttachment3D` (or a named bone) called `hand_r` so held cards can parent to it later.
 
-Later: variants (`opponent_a.glb`, `opponent_b.glb` …) so seats look different, and first-person hands for the local player (`CHAR-HANDS`).
+Later: first-person paws for the local player (`CHAR-HANDS`).
 
 ## Cards
 
@@ -87,8 +111,10 @@ volume sliders apply.
 
 | ID | Path | Notes | Status |
 |---|---|---|---|
-| SFX-BOMB-BEEP | `assets/audio/bomb_beep.wav` | Short beep (~50–100 ms), played repeatedly, faster as the pile grows (never slowing down again). **Currently a placeholder tone generated in code** (`BeepSound` in `scripts/Bomb.cs`); dropping a file at this path replaces it automatically. | ⬜ |
-| SFX-BOMB-EXPLODE | `assets/audio/bomb_explode.wav` | Explosion. Not wired up yet (explosion is silent for now). | ⬜ |
+| SFX-TURRET-SERVO | `assets/audio/turret_servo.wav` | **Made by:** Claude (`tools/audio/turret_sounds.py`, synthesised). 1.6 s low motor drone (~62 Hz) played while the turret turns and faded out when it stops; pitch varied ±5% each time. | 🟨 |
+| SFX-TURRET-STOP | `assets/audio/turret_stop.wav` | **Made by:** Claude (same script). 0.6 s wind-down + heavy metal clunk when the turret arrives. | 🟨 |
+| SFX-TURRET-CLICK | `assets/audio/turret_click.wav` | **Made by:** Claude (same script). 40 ms dull gear tick, 1–3 per move. | 🟨 |
+| SFX-TURRET-SHOT | `assets/audio/turret_shot.wav` | **Made by:** Claude (same script). 1.3 s gunshot with a tail. | 🟨 |
 
 Later:
 
@@ -108,6 +134,23 @@ Later:
 |---|---|---|---|
 | UI-MENU | `scripts/MainMenu.cs` | Title screen. Currently a flat grey background, plain "LEFT HOLDING" text and default Godot buttons (Single Player, Multi Player, Settings). Needs: background (or a 3D menu scene), logo/title art, button style. | ⬜ |
 | UI-SETUP | `scripts/SinglePlayerSetup.cs` | Single-player setup screen (player count 2–6, deck size, same-rank burn rule, Start game, Back). Same placeholder look as the menu, shared via `scripts/MenuStyle.cs`. | ⬜ |
+| UI-SPLATTER | `assets/ui/splatter.png` | **Made by:** Claude (`tools/textures/splatter.py`). 1600×900 transparent cartoon red splats with drips; slaps onto the screen when you're shot, slides down and fades (`Hud.Splatter`). | 🟨 |
 | UI-FONT | `assets/ui/` | Title and body fonts (check the licence allows commercial use). | ⬜ |
 | UI-POPUP | `scripts/PowerPopup.cs` | Centre-screen power-card notice (title + one line, pops in and fades in ~1 s). Currently a dark rounded panel with amber text; could become per-card artwork/icons. | ⬜ |
 | UI-HUD | `scripts/Hud.cs`, `scripts/GameLogPanel.cs` | In-game HUD. Currently a debug overlay, plus a collapsible game log panel in the bottom-left corner (header bar + arrow, closed by default). | ⬜ |
+
+## Steam AI disclosure
+
+Steam asks about AI-generated content players see or hear ("pre-generated" content). Everything below
+was made by Claude (an AI) from the developer's direction, using scripts in `tools/`, and must be declared.
+The store-page note is written from this list.
+
+- 3D models: the five chipmunk characters (`assets/characters/chipmunk_*.glb`) and the ceiling turret
+  (`assets/props/turret.glb`).
+- Textures: chipmunk face textures (mouths, eyes, blush) in `assets/characters/textures/`.
+- UI art: the screen splatter (`assets/ui/splatter.png`).
+- Sound effects: turret servo, stop, click and shot (`assets/audio/turret_*.wav`).
+- Concept/preview renders in `docs/previews/` (not shipped in the game).
+
+Suggested store wording (draft): "Some 3D models, textures and sound effects were created with the
+help of AI tools under the developer's direction."

@@ -12,9 +12,9 @@ namespace LeftHolding.Game;
 /// Glue between the rules engine and the 3D table. Owns the engine, asks bots or the local
 /// player for actions, applies them, logs the events and moves the cards.
 ///
-/// The bomb: sits with the player whose turn it is, passing on as each turn starts, beeping faster as
-/// the pile grows. When the last player gets out it passes to the one left holding cards and goes
-/// off. It's presentation only, derived from PlayStarted / TurnStarted / GameOver events.
+/// The turret: hangs over the table and swivels to aim at whoever's turn it is (that chipmunk looks
+/// nervous). When the last player gets out it swings onto the one left holding cards and shoots them.
+/// It's presentation only, derived from PlayStarted / TurnStarted / GameOver events.
 ///
 /// Greybox simplification: after each action the table is re-laid out from the current state
 /// in one tween. A proper per-event EventPlayer (card-by-card animation, character reactions)
@@ -46,7 +46,7 @@ public partial class GameDirector : Node3D
     /// <summary>True: hand lies face down on the table. False: held up in view.</summary>
     private bool _handLowered;
 
-    private Bomb? _bomb;
+    private Turret? _turret;
 
     /// <summary>
     /// Card under the mouse that's focused: your hand, the row you're playing from, any face-up card, or
@@ -57,14 +57,14 @@ public partial class GameDirector : Node3D
     /// <summary>Invisible hover zone over the play pile (see TableLayout.PileHoverZone).</summary>
     private Area3D? _pileZone;
 
-    /// <summary>Seat currently holding the bomb.</summary>
-    private int? _bombSeat;
+    /// <summary>Seat the turret is aimed at.</summary>
+    private int? _targetSeat;
 
-    /// <summary>Loser to blow up, set by GameOver and consumed by the turn loop.</summary>
-    private int? _pendingExplosion;
+    /// <summary>Loser to shoot, set by GameOver and consumed by the turn loop.</summary>
+    private int? _pendingShot;
 
-    /// <summary>Game-over buttons wait until the explosion has played.</summary>
-    private bool _explosionDone;
+    /// <summary>Game-over buttons wait until the shot has played.</summary>
+    private bool _shotDone;
 
 
     /// <summary>Set by <see cref="Main"/> before this node enters the tree.</summary>
@@ -97,11 +97,12 @@ public partial class GameDirector : Node3D
         _opponents.Clear();
         _selected.Clear();
         _waitingForLocal = false;
-        _bombSeat = null;
+        _targetSeat = null;
         _focusedCard = null;
         Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
-        _pendingExplosion = null;
-        _explosionDone = false;
+        _pendingShot = null;
+        _shotDone = false;
+        Hud.ClearSplatter();
 
         _layout = new TableLayout(players);
         Camera.SitAt(_layout.CameraPosition, _layout.CameraRestPitch, _layout.OverheadCamera);
@@ -117,11 +118,11 @@ public partial class GameDirector : Node3D
             _cards[card.Id] = view;
         }
 
-        _bomb?.QueueFree();
-        _bomb = new Bomb();
-        AddChild(_bomb);
-        _bomb.MoveTo(_layout.BombSetupSpot, 0);
-        _bomb.Arm(false);
+        _turret?.QueueFree();
+        _turret = new Turret { Position = TableLayout.TurretMount };
+        AddChild(_turret);
+        // Idle: barrel pointing straight down at the table until the first turn.
+        _turret.AimAt(new Vector3(0f, TableLayout.TableTop, 0.001f), 0);
 
         Hud.ClearLog();
         Hud.ClearPowerPopups();
@@ -142,17 +143,17 @@ public partial class GameDirector : Node3D
 
             if (state.Phase == Phase.Finished)
             {
-                if (_pendingExplosion is { } loser)
+                if (_pendingShot is { } loser)
                 {
-                    _pendingExplosion = null;
+                    _pendingShot = null;
                     _waitingForLocal = false;
                     UpdateHud();
-                    await PlayExplosion(generation, loser);
+                    await PlayShot(generation, loser);
                     if (generation != _generation)
                         return;
                 }
 
-                _explosionDone = true;
+                _shotDone = true;
                 UpdateHud();
                 return;
             }
@@ -222,7 +223,7 @@ public partial class GameDirector : Node3D
         var events = _engine.Apply(action);
         LogEvents(events);
         ShowPowerPopup(events);
-        TrackBomb(events);
+        TrackTurret(events);
         Relayout(MoveSeconds);
         return true;
     }
@@ -486,97 +487,124 @@ public partial class GameDirector : Node3D
     {
         for (int seat = 0; seat < players; seat++)
         {
-            var chair = Placeholder.Spawn(AssetManifest.Chair, seat == LocalSeat ? "your seat" : $"seat {seat}");
-            AddChild(chair);
-            chair.GlobalTransform = _layout.SeatProp(seat, _layout.ChairRadius);
-            _seatProps.Add(chair);
-
             if (seat == LocalSeat)
+            {
+                var chair = Placeholder.Spawn(AssetManifest.Chair, "your seat");
+                AddChild(chair);
+                chair.GlobalTransform = _layout.SeatProp(seat, _layout.ChairRadius);
+                _seatProps.Add(chair);
                 continue;
+            }
 
-            var opponent = Placeholder.Spawn(AssetManifest.Opponent, $"seat {seat}");
+            // Chipmunks are small: they stand on a stool so their faces are at about your eye height.
+            var stool = Placeholder.Spawn(AssetManifest.Stool, $"seat {seat}");
+            AddChild(stool);
+            stool.GlobalTransform = _layout.SeatProp(seat, _layout.CharacterRadius);
+            _seatProps.Add(stool);
+
+            var opponent = Placeholder.Spawn(AssetManifest.OpponentFor(seat), $"seat {seat}");
             AddChild(opponent);
-            opponent.GlobalTransform = _layout.SeatProp(seat, _layout.CharacterRadius);
+            ToonStyle.Apply(opponent);
+            ChipmunkFace.Set(opponent, ChipmunkFace.Happy, ChipmunkFace.EyesOpen);
+            opponent.GlobalTransform = _layout.CharacterSpot(seat);
             _seatProps.Add(opponent);
             _opponents[seat] = opponent;
         }
     }
 
-    // ---- bomb ----------------------------------------------------------------------------------
+    // ---- turret ------------------------------------------------------------------------------
 
-    /// <summary>Moves the bomb to whoever's turn it is, keeps its beeping in step with the pile, and notes the loser.</summary>
-    private void TrackBomb(IReadOnlyList<GameEvent> events)
+    /// <summary>Points the turret at whoever's turn it is, and notes the loser.</summary>
+    private void TrackTurret(IReadOnlyList<GameEvent> events)
     {
-        if (_engine is null || _bomb is null)
-            return;
-
         foreach (var e in events)
         {
             switch (e)
             {
                 case PlayStarted started:
-                    // The first player starts with it.
-                    GiveBomb(started.FirstSeat);
-                    _bomb.Arm(true);
+                    Target(started.FirstSeat);
                     break;
 
                 case TurnStarted turn:
-                    // Whoever's turn it is holds the bomb. (An extra turn for the same player doesn't move it.)
-                    GiveBomb(turn.Seat);
+                    // An extra turn for the same player doesn't move it.
+                    Target(turn.Seat);
                     break;
 
                 case GameOver over:
-                    // The last player out hands it to the one left holding cards (PlayExplosion moves it there).
-                    _pendingExplosion = over.Loser;
+                    // PlayShot swings it round to the one left holding cards.
+                    _pendingShot = over.Loser;
                     break;
             }
         }
-
-        _bomb.SetPileSize(_engine.State.PlayPile.Count);
     }
 
-    private void GiveBomb(int seat)
+    /// <summary>Swivels the turret onto a seat; the chipmunk in its sights looks nervous.</summary>
+    private void Target(int seat)
     {
-        if (_bomb is null || _bombSeat == seat)
+        if (_turret is null || _targetSeat == seat)
             return;
 
-        _bombSeat = seat;
-        _bomb.MoveTo(_layout.BombSpot(seat), 0.45 * GameSettings.SpeedFactor);
+        if (_targetSeat is { } previous && _opponents.TryGetValue(previous, out var relieved))
+            ChipmunkFace.Set(relieved, ChipmunkFace.Happy);
+        if (_opponents.TryGetValue(seat, out var targeted))
+            ChipmunkFace.Set(targeted, ChipmunkFace.Nervous);
+
+        _targetSeat = seat;
+        _turret.AimAt(HeadPosition(seat), 0.65 * GameSettings.SpeedFactor);
     }
 
-    /// <summary>Bomb to the loser, frantic beeping, then the blast: flash, shake, and a reaction.</summary>
-    private async Task PlayExplosion(int generation, int loser)
+    /// <summary>Where the turret aims for a seat: your eyes, or a chipmunk's face.</summary>
+    private Vector3 HeadPosition(int seat) =>
+        seat == LocalSeat
+            ? _layout.CameraPosition
+            : _layout.CharacterSpot(seat) * TableLayout.ChipmunkFaceSpot;
+
+    /// <summary>
+    /// Swings onto the loser, a beat of silence, then bang: flash, shake and cartoon gore.
+    /// An opponent gets X-eyes, a red splash and topples over; if it's you, the screen is splattered.
+    /// </summary>
+    private async Task PlayShot(int generation, int loser)
     {
-        if (_bomb is null)
+        if (_turret is null)
             return;
 
-        GiveBomb(loser);
-        await Wait(0.6);
+        Target(loser);
+        await Wait(1.2);
         if (generation != _generation)
             return;
 
-        _bomb.GoFrantic();
-        await Wait(1.3);
-        if (generation != _generation)
-            return;
-
-        _bomb.Explode();
+        _turret.Fire();
         Hud.FlashWhite();
         Camera.Shake(0.05f, 0.6);
 
-        if (loser == LocalSeat)
-            Hud.BlackOut();
-        else if (_opponents.TryGetValue(loser, out var opponent))
-            TipOver(opponent);
+        foreach (var (seat, chipmunk) in _opponents)
+        {
+            if (seat != loser)
+                ChipmunkFace.Set(chipmunk, ChipmunkFace.Shocked);
+        }
 
-        await Wait(loser == LocalSeat ? 2.0 : 1.2);
+        if (loser == LocalSeat)
+        {
+            Hud.Splatter();
+        }
+        else if (_opponents.TryGetValue(loser, out var opponent))
+        {
+            ChipmunkFace.Set(opponent, ChipmunkFace.Dead, ChipmunkFace.EyesDead);
+            var head = HeadPosition(loser);
+            Gore.Splash(this, head, head - _turret.PivotPosition + Vector3.Up * 0.3f);
+            TipOver(opponent);
+        }
+
+        await Wait(loser == LocalSeat ? 2.4 : 1.4);
     }
 
-    /// <summary>Placeholder reaction: the opponent falls backwards off their seat (CHAR-OPPONENT "lose" anim later).</summary>
+    /// <summary>Placeholder reaction: the opponent falls backwards (a proper "lose" animation later).</summary>
     private void TipOver(Node3D opponent)
     {
         // Front faces +Z (the table); rotating about local X by a negative angle tips the top away from it.
-        var fallen = opponent.Transform * new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(-80f)), Vector3.Zero);
+        // It also drops off the stool towards the floor.
+        var fallen = (opponent.Transform * new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(-80f)), Vector3.Zero))
+            .Translated(new Vector3(0f, -TableLayout.StoolHeight * 0.7f, 0f));
         var tween = opponent.CreateTween();
         tween.TweenProperty(opponent, "transform", fallen, 0.5)
             .SetTrans(Tween.TransitionType.Quad)
@@ -713,7 +741,7 @@ public partial class GameDirector : Node3D
                   _engine.Validate(new PlayCards(LocalSeat, _selected.ToArray())) is null,
             pickUp: playing && _engine.Validate(new PickUpPile(LocalSeat)) is null,
             showPlay: state.Phase == Phase.Playing && !me.IsOut,
-            showGameOver: state.Phase == Phase.Finished && _explosionDone,
+            showGameOver: state.Phase == Phase.Finished && _shotDone,
             confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
             showConfirm: state.Phase == Phase.ChoosingFaceUp && !me.HasChosenFaceUp);
     }

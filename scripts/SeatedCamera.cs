@@ -22,7 +22,7 @@ public partial class SeatedCamera : Camera3D
     private const double GlideSeconds = 0.45;
 
     /// <summary>
-    /// Render layer for things that would block the overhead view (the hanging lamp). The overhead
+    /// Render layer for things that would block the overhead view (the hanging turret). The overhead
     /// camera doesn't draw this layer; lights on it still light the scene.
     /// </summary>
     public const uint OverheadHiddenLayer = 1u << 1;
@@ -53,8 +53,7 @@ public partial class SeatedCamera : Camera3D
 
     private void OnSettingsChanged() => Fov = GameSettings.FieldOfView;
 
-    /// <summary>Sets both views for the current table size and returns to the seated view.</summary>
-    /// <summary>Jolts the view for <paramref name="seconds"/>, fading out (used for the bomb).</summary>
+    /// <summary>Jolts the view for <paramref name="seconds"/>, fading out (used for the turret's shot).</summary>
     public void Shake(float amount, double seconds)
     {
         _shakeAmount = amount;
@@ -78,6 +77,7 @@ public partial class SeatedCamera : Camera3D
         }
     }
 
+    /// <summary>Sets both views for the current table size and returns to the seated view.</summary>
     public void SitAt(Vector3 seatPosition, float restPitch, Transform3D overhead)
     {
         _shakeLeft = 0;

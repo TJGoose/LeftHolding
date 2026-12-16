@@ -21,14 +21,28 @@ public sealed record AssetSpec(
 
 public static class AssetManifest
 {
-    public static readonly AssetSpec Bomb = new(
-        "PROP-BOMB", "res://assets/props/bomb.glb", new Vector3(0.12f, 0.12f, 0.12f),
-        "BOMB",
-        LabelOffset: new Vector3(0f, 0.2f, 0f),
-        Sphere: true);
+    /// <summary>
+    /// Ceiling sentry turret. Built by <see cref="Turret"/> (which has its own placeholder), not
+    /// <see cref="Placeholder"/>. Nodes TurretMount &gt; TurretSwivel (yaw) &gt; TurretGun (pitch, barrel +Z).
+    /// </summary>
+    public static readonly AssetSpec Turret = new(
+        "PROP-TURRET", "res://assets/props/turret.glb", new Vector3(0.45f, 0.7f, 0.45f),
+        "TURRET - hangs from the ceiling over the table centre. Origin at the ceiling point.");
 
-    /// <summary>Bomb beep (SFX-BOMB-BEEP). Until this exists a placeholder tone is generated in code.</summary>
-    public const string BombBeepSound = "res://assets/audio/bomb_beep.wav";
+    /// <summary>Servo whirr while the turret turns (SFX-TURRET-SERVO).</summary>
+    public const string TurretServoSound = "res://assets/audio/turret_servo.wav";
+
+    /// <summary>Clunk when the turret stops turning (SFX-TURRET-STOP).</summary>
+    public const string TurretStopSound = "res://assets/audio/turret_stop.wav";
+
+    /// <summary>Gear tick while the turret turns (SFX-TURRET-CLICK).</summary>
+    public const string TurretClickSound = "res://assets/audio/turret_click.wav";
+
+    /// <summary>The shot at the end (SFX-TURRET-SHOT).</summary>
+    public const string TurretShotSound = "res://assets/audio/turret_shot.wav";
+
+    /// <summary>Red splatter over the screen when you're shot (UI-SPLATTER). 1600x900, transparent.</summary>
+    public const string SplatterTexture = "res://assets/ui/splatter.png";
 
     public static readonly AssetSpec Room = new(
         "ENV-ROOM", "res://assets/environment/room.glb", new Vector3(8f, 0.02f, 8f),
@@ -45,12 +59,35 @@ public static class AssetManifest
         "ENV-LAMP", "res://assets/environment/lamp.glb", new Vector3(0.35f, 0.25f, 0.35f),
         "LAMP - hangs above table centre. Origin at bottom of shade. Light is added in code.");
 
+    public static readonly AssetSpec Stool = new(
+        "PROP-STOOL", "res://assets/environment/stool.glb", new Vector3(0.4f, 0.45f, 0.4f),
+        "STOOL - a chipmunk stands on it. 0.45 m high, origin at floor centre.",
+        Round: true,
+        // Behind the stool (away from the table), so the chipmunk hides it from your seat.
+        LabelOffset: new Vector3(0f, 0.25f, -0.4f));
+
     public static readonly AssetSpec Chair = new(
         "PROP-CHAIR", "res://assets/environment/chair.glb", new Vector3(0.45f, 0.9f, 0.45f),
         "CHAIR - origin at floor centre, front faces +Z (toward table).");
 
-    public static readonly AssetSpec Opponent = new(
-        "CHAR-OPPONENT", "res://assets/characters/opponent.glb", new Vector3(0.5f, 1.25f, 0.4f),
-        "OPPONENT - seated, origin at floor between feet, faces +Z (toward table). " +
-        "Anims: idle, think, play_card, pick_up, burn_react, win, lose.");
+    /// <summary>
+    /// The chipmunk opponents, one per seat (seat 1 gets the first...). Standing on a stool
+    /// (<see cref="Stool"/>), origin between the feet, facing +Z (the table). Face textures are swapped by <see cref="ChipmunkFace"/>.
+    /// </summary>
+    public static readonly AssetSpec[] Opponents =
+    {
+        Chipmunk("chestnut", "Chestnut, acorn cap"),
+        Chipmunk("honey", "Honey, red neckerchief"),
+        Chipmunk("cocoa", "Cocoa, round glasses"),
+        Chipmunk("peaches", "Peaches, flower"),
+        Chipmunk("pebble", "Pebble, striped beanie"),
+    };
+
+    /// <summary>The opponent model for a seat (seats 1..5).</summary>
+    public static AssetSpec OpponentFor(int seat) => Opponents[(seat - 1 + Opponents.Length) % Opponents.Length];
+
+    private static AssetSpec Chipmunk(string variant, string who) => new(
+        $"CHAR-CHIPMUNK-{variant.ToUpperInvariant()}", $"res://assets/characters/chipmunk_{variant}.glb",
+        new Vector3(0.45f, 1.0f, 0.4f),
+        $"CHIPMUNK - {who}. Stands on a stool, origin between feet, faces +Z (toward table).");
 }

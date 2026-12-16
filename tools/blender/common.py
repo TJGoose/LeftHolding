@@ -13,6 +13,31 @@ from mathutils import Vector
 
 OUTLINE_NAME = "Outline"
 
+# Export mode (tools/blender/export_assets.py): materials become plain Principled BSDFs that glTF can
+# carry (base colour, or a baked texture for the painted-on faces). The game applies its own cel
+# shading and outline material in code, by material name.
+EXPORT = {"enabled": False, "texture_dir": None, "detail": 1.0}
+
+
+def _detail(count, minimum):
+    """Scales mesh density for export (EXPORT['detail'], e.g. 0.35) to stay in the poly budget."""
+    return max(minimum, int(round(count * EXPORT["detail"])))
+
+
+def _plain_material(name, colour_rgba, roughness=0.9, metallic=0.0, image=None):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = colour_rgba
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    if image is not None:
+        tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(str(image))
+        mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    mat.diffuse_color = colour_rgba
+    return mat
+
 
 def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -30,6 +55,8 @@ def toon_material(name: str, colour: str, glow: float = 0.6):
     """Cel-shaded material: Toon diffuse (hard light/shadow bands) mixed with flat emission."""
     if name in bpy.data.materials:
         return bpy.data.materials[name]
+    if EXPORT["enabled"]:
+        return _plain_material(name, hex_colour(colour))
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -136,6 +163,11 @@ def apply_modifiers(objects):
 def decal_material(name: str, base_hex: str, image_path, glow: float = 0.85):
     """Toon material whose colour is `base_hex` with an RGBA image laid over it by the image's alpha
     (uses the mesh's UV map). Used for the chipmunk muzzle + mouth expression texture."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    if EXPORT["enabled"]:
+        baked = bake_decal(name, base_hex, image_path)
+        return _plain_material(name, hex_colour(base_hex), image=baked)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -165,6 +197,40 @@ def decal_material(name: str, base_hex: str, image_path, glow: float = 0.85):
     return mat
 
 
+def bake_decal(name, base_hex, image_path, out_dir=None):
+    """Flattens a decal image onto its solid base colour -> opaque PNG (what the game uses)."""
+    from pathlib import Path
+
+    from PIL import Image
+    out_dir = Path(out_dir or EXPORT["texture_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    decal = Image.open(image_path).convert("RGBA")
+    base = Image.new("RGBA", decal.size, tuple(int(base_hex[i:i + 2], 16) for i in (0, 2, 4)) + (255,))
+    base.alpha_composite(decal)
+    out = out_dir / f"{name}.png"
+    base.convert("RGB").save(out)
+    return out
+
+
+def export_glb(path, objects=None):
+    """Exports the scene (or the given objects and their children) to a binary glTF: Y up,
+    modifiers applied (so the outline hull is included), materials and baked textures embedded."""
+    bpy.ops.object.select_all(action="DESELECT")
+    if objects:
+        for obj in objects:
+            obj.select_set(True)
+            for child in obj.children_recursive:
+                child.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(path),
+        export_format="GLB",
+        use_selection=bool(objects),
+        export_apply=True,
+        export_yup=True,
+        export_materials="EXPORT",
+    )
+
+
 def front_project_uvs(obj):
     """UVs as a straight front projection of the unit sphere: u = 0.5 + x/2, v = 0.5 + z/2
     (call before scaling is applied, i.e. right after `sphere()`)."""
@@ -179,6 +245,9 @@ def outline_material():
     """Black where the inverted hull faces the camera's side (its back faces), transparent elsewhere."""
     if OUTLINE_NAME in bpy.data.materials:
         return bpy.data.materials[OUTLINE_NAME]
+    if EXPORT["enabled"]:
+        # The game replaces this by name with an unshaded black material (back faces of the hull).
+        return _plain_material(OUTLINE_NAME, hex_colour("1b120c"))
     mat = bpy.data.materials.new(OUTLINE_NAME)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -204,7 +273,7 @@ def sphere(name, radius, location=(0, 0, 0), scale=(1, 1, 1), material=None, seg
     `keep(local_unit_position) -> bool` deletes faces it rejects (e.g. a half sphere for a smile)."""
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
+    bmesh.ops.create_uvsphere(bm, u_segments=_detail(segments, 10), v_segments=_detail(rings, 6), radius=1.0)
     if keep is not None:
         doomed = [f for f in bm.faces if not keep(f.calc_center_median())]
         bmesh.ops.delete(bm, geom=doomed, context="FACES")
@@ -241,7 +310,7 @@ def cylinder(name, radius, depth, location=(0, 0, 0), rotation=(0, 0, 0), materi
     """Cylinder / cone along local Z, centred on `location`."""
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=vertices, radius1=radius,
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=_detail(vertices, 8), radius1=radius,
                           radius2=radius if radius_top is None else radius_top, depth=depth)
     bm.to_mesh(mesh)
     bm.free()
