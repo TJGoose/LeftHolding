@@ -132,7 +132,10 @@ Later:
 
 | ID | Where | Notes | Status |
 |---|---|---|---|
-| UI-MENU | `scripts/MainMenu.cs` | Title screen. Currently a flat grey background, plain "LEFT HOLDING" text and default Godot buttons (Single Player, Multi Player, Settings). Needs: background (or a 3D menu scene), logo/title art, button style. | ⬜ |
+| UI-MENU | `scripts/MainMenu.cs`, `scripts/MenuSky.cs` | Title screen. Light-blue sky drawn in code (gradient, slowly turning sun rays, drifting clouds), the logo, the five chipmunks posed around it (pop in, then sway and bob), and chunky yellow buttons (`MenuStyle.FancyButton`: thick outline, block edge, grow + wobble on hover, sink when pressed). | 🟨 |
+| UI-MENU-LOGO | `assets/ui/menu/logo.png` | **Made by:** Claude (`tools/blender/render_menu.py logo`). "LEFT HOLDING" in extruded Archivo Black letters, each tilted a little, orange depth layer, red cartoon drips off the O and N; outlines drawn in 2D from an object-ID render. 1151×611, shown 700 px wide. | 🟨 |
+| UI-MENU-CAST | `assets/ui/menu/chipmunk_{chestnut_wave,honey_cheer,cocoa_cards,peaches_point,pebble_stack}.png` | **Made by:** Claude (`tools/blender/render_menu.py poses`). The cast posed for the menu (arm poses + held cards in `chipmunk.py`): Chestnut waving, Honey cheering, Cocoa with a hand of cards, Peaches pointing at the title, Pebble nervously holding a huge pile. Transparent, cropped, ~540 px tall. | 🟨 |
+| UI-FONT-TITLE | `assets/ui/fonts/ArchivoBlack-Regular.ttf` | **Third-party:** Archivo Black by the Archivo Black Project Authors, **SIL Open Font License 1.1** (`assets/ui/fonts/OFL.txt`, keep it alongside). Used for the logo and the main-menu buttons. Not AI-generated. | ✅ |
 | UI-SETUP | `scripts/SinglePlayerSetup.cs` | Single-player setup screen (player count 2–6, deck size, same-rank burn rule, Start game, Back). Same placeholder look as the menu, shared via `scripts/MenuStyle.cs`. | ⬜ |
 | UI-SPLATTER | `assets/ui/splatter.png` | **Made by:** Claude (`tools/textures/splatter.py`). 1600×900 transparent cartoon red splats with drips; slaps onto the screen when you're shot, slides down and fades (`Hud.Splatter`). | 🟨 |
 | UI-FONT | `assets/ui/` | Title and body fonts (check the licence allows commercial use). | ⬜ |
@@ -148,7 +151,9 @@ The store-page note is written from this list.
 - 3D models: the five chipmunk characters (`assets/characters/chipmunk_*.glb`) and the ceiling turret
   (`assets/props/turret.glb`).
 - Textures: chipmunk face textures (mouths, eyes, blush) in `assets/characters/textures/`.
-- UI art: the screen splatter (`assets/ui/splatter.png`).
+- UI art: the screen splatter (`assets/ui/splatter.png`), the main-menu logo and the posed chipmunk
+  images (`assets/ui/menu/`). (The menu's sky, clouds, rays and buttons are drawn by code, and the font
+  is a third-party OFL font: neither is AI-generated art.)
 - Sound effects: turret servo, stop, click and shot (`assets/audio/turret_*.wav`).
 - Concept/preview renders in `docs/previews/` (not shipped in the game).
 
