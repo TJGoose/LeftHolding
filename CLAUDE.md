@@ -85,7 +85,8 @@ src/LeftHolding.Core/     Rules engine (pure C#)
   Bots/SimpleBot.cs, Simulation.cs   Baseline bot; headless bot-vs-bot games
 scripts/                  Godot (presentation)
   Main.cs                 App root: MainMenu -> SinglePlayerSetup / SettingsMenu -> GameTable
-  MainMenu.cs, SinglePlayerSetup.cs, SettingsMenu.cs, MenuStyle.cs   Menu screens (built in code)
+  MainMenu.cs, MenuSky.cs Title screen: sky drawn in code, logo, posed chipmunks, fancy buttons
+  SinglePlayerSetup.cs, SettingsMenu.cs, MenuStyle.cs   Other menu screens (built in code); MenuStyle.FancyButton
   GameTable.cs            3D scene: room, table, lamp, camera, HUD, director; Esc -> "Are you sure?"
   GameDirector.cs         Engine <-> table glue: turn loop, bots, input, card layout, turret, ending
   TableLayout.cs          All positions; table radius scales with player count; camera poses
@@ -98,7 +99,8 @@ scripts/                  Godot (presentation)
   Placeholder.cs, AssetManifest.cs      Grey placeholders that swap for real assets by path
 docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, who made it, Steam AI disclosure
 docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original designs)
-tools/blender/            Blender Python: chipmunk.py, turret.py, common.py, export_assets.py, render_previews.py
+tools/blender/            Blender Python: chipmunk.py (+ arm poses), turret.py, common.py, export_assets.py,
+                          render_previews.py, render_menu.py (menu logo + posed cast -> assets/ui/menu/)
 tools/textures/, tools/audio/   Face decals, splatter, turret sounds (numpy)
 assets/                   Exported .glb/.png/.wav (plain git); regenerate with tools/blender/export_assets.py
 ```

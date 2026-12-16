@@ -26,8 +26,22 @@ VARIANTS = {
 CREAM = "fff0cc"
 
 
-def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mouths", eye_style="open"):
-    """`mouth_dir` holds both the mouth (tools/textures/mouths.py) and eye (tools/textures/eyes.py) textures."""
+# Arm poses: (elbow, wrist) for the character's left arm (+X); mirrored for the right.
+# Shoulder is fixed at (0.16, 0, 0.48). Front is -Y.
+ARM_POSES = {
+    "down": ((0.205, -0.015, 0.34), (0.215, -0.035, 0.225)),    # hanging by the side (in game)
+    "wave": ((0.31, -0.03, 0.56), (0.34, -0.06, 0.74)),        # hand up by the head
+    "cheer": ((0.33, -0.02, 0.60), (0.44, -0.05, 0.76)),       # thrown up and out
+    "hold": ((0.21, -0.12, 0.36), (0.13, -0.29, 0.42)),        # in front of the chest, holding something
+    "point": ((0.31, -0.08, 0.50), (0.45, -0.17, 0.55)),       # straight out to the side
+}
+
+
+def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mouths", eye_style="open",
+                   arms=("down", "down"), held=None):
+    """`mouth_dir` holds both the mouth (tools/textures/mouths.py) and eye (tools/textures/eyes.py) textures.
+    `arms` is the (right, left) arm pose from ARM_POSES; `held` adds a prop held in front
+    ("fan" of cards or "stack" of cards, for the "hold" pose). The game models use the defaults."""
     fur_hex, stripe_hex, tail_hex, accessory = VARIANTS[variant]
     fur = toon_material(f"{variant}_fur", fur_hex)
     stripe = toon_material(f"{variant}_stripe", stripe_hex)
@@ -72,7 +86,7 @@ def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mo
             eye(f"Eye{side}", side, eye_mat),
             sphere(f"Ear{side}", 0.07, (0.19 * side, 0.0, 0.97), (1.0, 0.45, 1.1), fur),
             sphere(f"InnerEar{side}", 0.045, (0.19 * side, -0.025, 0.965), (1.0, 0.3, 1.0), inner_ear),
-            *build_arm(side, fur, cream),
+            *build_arm(side, fur, cream, arms[0] if side < 0 else arms[1]),
             sphere(f"Foot{side}", 0.08, (0.1 * side, -0.07, 0.07), (0.9, 1.4, 0.55), fur),
         ]
 
@@ -85,6 +99,8 @@ def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mo
     ]
 
     parts += build_accessory(accessory)
+    if held:
+        parts += build_held(held)
 
     # The muzzle goes first: the joined mesh keeps the first object's UV map (the mouth texture needs it).
     parts.sort(key=lambda o: o.name != "Muzzle")
@@ -117,7 +133,7 @@ def muzzle(material):
     return obj
 
 
-def build_arm(side, fur, paw):
+def build_arm(side, fur, paw, pose="down"):
     """Arm hanging down by the side with a slight bend at the elbow, ending in a mitten paw
     (rounded mitt + small thumb). Set into the body so there's no gap under the arm.
     `side` is -1 (character's right) or +1."""
@@ -125,20 +141,52 @@ def build_arm(side, fur, paw):
     # Body half-width is ~0.18 at shoulder height and ~0.22 at its widest (z 0.33), so these
     # points keep the arm overlapping the body all the way down.
     shoulder = Vector((0.16 * s, 0.0, 0.48))
-    elbow = Vector((0.205 * s, -0.015, 0.34))
-    wrist = Vector((0.215 * s, -0.035, 0.225))
+    (ex, ey, ez), (wx, wy, wz) = ARM_POSES[pose]
+    elbow = Vector((ex * s, ey, ez))
+    wrist = Vector((wx * s, wy, wz))
 
     parts = limb(f"UpperArm{s}", shoulder, elbow, 0.046, fur, radius_end=0.042)
     parts += limb(f"Forearm{s}", elbow, wrist, 0.042, fur, radius_end=0.037)
 
     down = (wrist - elbow).normalized()
     mitt_centre = wrist + down * 0.04
-    parts.append(sphere(f"Mitt{s}", 0.048, tuple(mitt_centre), (0.85, 0.72, 1.2), paw, segments=32, rings=16))
+    if pose == "down":
+        rotation = (0, 0, 0)
+    else:
+        # Long axis of the mitt along the forearm.
+        rotation = tuple(down.to_track_quat("Z", "Y").to_euler())
+    parts.append(sphere(f"Mitt{s}", 0.048, tuple(mitt_centre), (0.85, 0.72, 1.2), paw, segments=32, rings=16,
+                        rotation=rotation))
 
     # Small thumb on the front of the mitt, pointing forward and slightly in.
     thumb_base = mitt_centre + Vector((-0.012 * s, -0.03, 0.012))
     thumb_tip = thumb_base + Vector((-0.012 * s, -0.022, -0.016))
     parts += limb(f"Thumb{s}", thumb_base, thumb_tip, 0.017, paw, radius_end=0.015)
+    return parts
+
+
+def build_held(kind):
+    """Cards held in front of the chest (between the two "hold" paws)."""
+    from common import box
+    face = toon_material("card_face", "fff8e8", glow=0.85)
+    back = toon_material("card_back", "d8343a", glow=0.6)
+    parts = []
+    if kind == "fan":
+        # Three cards fanned out, red backs towards the viewer (no values shown).
+        for i, angle in enumerate((-32, 0, 32)):
+            a = math.radians(angle)
+            parts.append(box(f"FanCard{i}", (0.12, 0.006, 0.17),
+                             (math.sin(a) * 0.08, -0.34 - i * 0.014, 0.37 + math.cos(a) * 0.08),
+                             back if i != 1 else face, rotation=(0, a, 0), bevel=0.003))
+    elif kind == "stack":
+        # A big untidy armful of cards: the one left holding them.
+        for i in range(26):
+            jitter = math.sin(i * 2.3) * 0.03
+            twist = math.radians(math.sin(i * 1.7) * 16)
+            tilt = math.radians(math.sin(i * 0.9) * 5)
+            parts.append(box(f"StackCard{i}", (0.24, 0.15, 0.007),
+                             (jitter, -0.36 + math.cos(i * 1.3) * 0.015, 0.33 + i * 0.0105),
+                             face if i % 3 else back, rotation=(tilt, 0, twist), bevel=0.002))
     return parts
 
 
