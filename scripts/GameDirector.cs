@@ -550,7 +550,7 @@ public partial class GameDirector : Node3D
             ChipmunkFace.Set(targeted, ChipmunkFace.Nervous);
 
         _targetSeat = seat;
-        _turret.AimAt(HeadPosition(seat), 0.45 * GameSettings.SpeedFactor);
+        _turret.AimAt(HeadPosition(seat), 0.65 * GameSettings.SpeedFactor);
     }
 
     /// <summary>Where the turret aims for a seat: your eyes, or a chipmunk's face.</summary>

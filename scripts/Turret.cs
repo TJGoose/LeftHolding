@@ -30,6 +30,8 @@ public partial class Turret : Node3D
     private Vector3 _gunRest;
     private AudioStreamPlayer3D _servo = null!;
     private AudioStreamPlayer3D _click = null!;
+    private AudioStreamPlayer3D _stop = null!;
+    private Tween? _servoFade;
     private AudioStreamPlayer3D _shot = null!;
     private OmniLight3D _muzzleFlash = null!;
     private Tween? _aim;
@@ -70,6 +72,7 @@ public partial class Turret : Node3D
 
         _servo = Sound(AssetManifest.TurretServoSound);
         _click = Sound(AssetManifest.TurretClickSound);
+        _stop = Sound(AssetManifest.TurretStopSound);
         _shot = Sound(AssetManifest.TurretShotSound);
         _shot.VolumeDb = 3f;
     }
@@ -107,12 +110,26 @@ public partial class Turret : Node3D
         _aim.TweenProperty(_gun, "rotation:x", _pitch, seconds)
             .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
 
-        // Servo whirr (slightly varied each time) and ratchet clicks spread over the move.
-        _servo.PitchScale = 0.92f + GD.Randf() * 0.16f;
+        // Servo drone (slightly varied each time) for the length of the move, a few gear ticks, and a
+        // clunk as it stops.
+        _servoFade?.Kill();
+        _servo.VolumeDb = 0f;
+        _servo.PitchScale = 0.95f + GD.Randf() * 0.1f;
         _servo.Play();
-        int clicks = Math.Clamp((int)(Mathf.Abs(turn) / 0.35f) + 2, 2, 8);
+        int clicks = Math.Clamp((int)(Mathf.Abs(turn) / 0.8f) + 1, 1, 3);
         for (int i = 1; i <= clicks; i++)
             _aim.TweenCallback(Callable.From(() => _click.Play())).SetDelay(seconds * i / (clicks + 1));
+        _aim.TweenCallback(Callable.From(StopServo)).SetDelay(seconds);
+    }
+
+    /// <summary>Turret has arrived: the drone fades out quickly under the stop clunk.</summary>
+    private void StopServo()
+    {
+        _stop.Play();
+        _servoFade?.Kill();
+        _servoFade = CreateTween();
+        _servoFade.TweenProperty(_servo, "volume_db", -40f, 0.08);
+        _servoFade.TweenCallback(Callable.From(() => _servo.Stop()));
     }
 
     /// <summary>Bang: muzzle flash, recoil and the shot sound. Effects on the target are up to the caller.</summary>

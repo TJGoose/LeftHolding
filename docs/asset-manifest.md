@@ -111,8 +111,9 @@ volume sliders apply.
 
 | ID | Path | Notes | Status |
 |---|---|---|---|
-| SFX-TURRET-SERVO | `assets/audio/turret_servo.wav` | **Made by:** Claude (`tools/audio/turret_sounds.py`, synthesised). 0.5 s servo whirr while the turret turns, pitch varied slightly each time. | 🟨 |
-| SFX-TURRET-CLICK | `assets/audio/turret_click.wav` | **Made by:** Claude (same script). 30 ms ratchet click, 2–8 per move. | 🟨 |
+| SFX-TURRET-SERVO | `assets/audio/turret_servo.wav` | **Made by:** Claude (`tools/audio/turret_sounds.py`, synthesised). 1.6 s low motor drone (~62 Hz) played while the turret turns and faded out when it stops; pitch varied ±5% each time. | 🟨 |
+| SFX-TURRET-STOP | `assets/audio/turret_stop.wav` | **Made by:** Claude (same script). 0.6 s wind-down + heavy metal clunk when the turret arrives. | 🟨 |
+| SFX-TURRET-CLICK | `assets/audio/turret_click.wav` | **Made by:** Claude (same script). 40 ms dull gear tick, 1–3 per move. | 🟨 |
 | SFX-TURRET-SHOT | `assets/audio/turret_shot.wav` | **Made by:** Claude (same script). 1.3 s gunshot with a tail. | 🟨 |
 
 Later:
@@ -148,7 +149,7 @@ The store-page note is written from this list.
   (`assets/props/turret.glb`).
 - Textures: chipmunk face textures (mouths, eyes, blush) in `assets/characters/textures/`.
 - UI art: the screen splatter (`assets/ui/splatter.png`).
-- Sound effects: turret servo, click and shot (`assets/audio/turret_*.wav`).
+- Sound effects: turret servo, stop, click and shot (`assets/audio/turret_*.wav`).
 - Concept/preview renders in `docs/previews/` (not shipped in the game).
 
 Suggested store wording (draft): "Some 3D models, textures and sound effects were created with the

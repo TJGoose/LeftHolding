@@ -32,7 +32,10 @@ public static class AssetManifest
     /// <summary>Servo whirr while the turret turns (SFX-TURRET-SERVO).</summary>
     public const string TurretServoSound = "res://assets/audio/turret_servo.wav";
 
-    /// <summary>Ratchet click while the turret turns (SFX-TURRET-CLICK).</summary>
+    /// <summary>Clunk when the turret stops turning (SFX-TURRET-STOP).</summary>
+    public const string TurretStopSound = "res://assets/audio/turret_stop.wav";
+
+    /// <summary>Gear tick while the turret turns (SFX-TURRET-CLICK).</summary>
     public const string TurretClickSound = "res://assets/audio/turret_click.wav";
 
     /// <summary>The shot at the end (SFX-TURRET-SHOT).</summary>
