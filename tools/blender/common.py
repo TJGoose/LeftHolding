@@ -52,6 +52,87 @@ def toon_material(name: str, colour: str, glow: float = 0.6):
     return mat
 
 
+def metal_material(name: str, colour: str, metallic: float = 0.85, roughness: float = 0.45,
+                   emission: str | None = None, emission_strength: float = 4.0):
+    """Realistic (non-toon) material for the turret: deliberately clashes with the cartoon world."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = hex_colour(colour)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    if emission is not None:
+        bsdf.inputs["Emission Color"].default_value = hex_colour(emission)
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
+    mat.diffuse_color = hex_colour(colour)
+    return mat
+
+
+def hazard_material(name="hazard_stripes", scale=14.0):
+    """Yellow/black diagonal warning stripes (procedural, from object coordinates)."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 0.55
+    coords = nodes.new("ShaderNodeTexCoord")
+    wave = nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "DIAGONAL"
+    wave.inputs["Scale"].default_value = scale
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    ramp.color_ramp.elements[0].color = hex_colour("1b1b1b")
+    ramp.color_ramp.elements[1].position = 0.5
+    ramp.color_ramp.elements[1].color = hex_colour("f2c230")
+    links.new(coords.outputs["Object"], wave.inputs["Vector"])
+    links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    mat.diffuse_color = hex_colour("f2c230")
+    return mat
+
+
+def box(name, size, location=(0, 0, 0), material=None, rotation=(0, 0, 0), bevel=0.006,
+        slope_front_top=0.0):
+    """Bevelled box. `slope_front_top` pulls the top-front edge back (in metres) for an angled,
+    armoured look. Front is -Y."""
+    sx, sy, sz = size
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= sx
+        v.co.y *= sy
+        v.co.z *= sz
+        if slope_front_top and v.co.y < 0 and v.co.z > 0:
+            v.co.y += slope_front_top
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    if material is not None:
+        mesh.materials.append(material)
+    obj.location = location
+    obj.rotation_euler = rotation
+    if bevel:
+        mod = obj.modifiers.new("Bevel", "BEVEL")
+        mod.width = bevel
+        mod.segments = 2
+        mod.limit_method = "ANGLE"
+    return obj
+
+
+def apply_modifiers(objects):
+    for obj in objects:
+        bpy.context.view_layer.objects.active = obj
+        for mod in list(obj.modifiers):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
 def outline_material():
     """Black where the inverted hull faces the camera's side (its back faces), transparent elsewhere."""
     if OUTLINE_NAME in bpy.data.materials:

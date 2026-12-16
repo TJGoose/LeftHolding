@@ -4,8 +4,8 @@ Status: **draft for approval.** Nothing here is final until the developer signs 
 
 ## The feel in one line
 
-A sunny, squeaky-clean cartoon card game between cute chipmunks… right up until the last one left
-holding cards gets a cannonball to the face.
+A sunny, squeaky-clean cartoon card game between cute chipmunks… watched over by a very real-looking
+ceiling gun turret, which shoots the last one left holding cards in the face.
 
 ## Pillars
 
@@ -57,21 +57,25 @@ Up to 5 opponents (plus the player's own paws later). One shared body, told apar
 A cosy den inside a hollow tree: warm wood walls, a **tree-stump table** with a polished top, mushroom
 stools as seats, little hanging lights. Warm browns and greens with pops of red and yellow.
 
-## The cannon (replaces the bomb)
+## The ceiling turret (replaces the bomb)
 
-- A chunky **toy-style cannon** (red barrel, gold bands, round wheels painted on as decoration) hangs
-  from a **ceiling turret mount** above the middle of the table, on a short brass arm.
-- It **swivels to aim at whoever's turn it is**, tilting down at them, with a little settle-wobble.
-- **Tension:** a ratcheting *click-click* as it turns and a fuse that sizzles faster as the pile grows
-  (replacing the beep). _(To confirm.)_
-- **The ending:** it swings to the loser, the fuse burns down, then **BOOM**: muzzle flash, smoke ring,
-  camera shake.
+- An original, **realistic-looking military sentry turret** hanging from the ceiling over the middle of
+  the table: heavy ceiling plate, hydraulic mast, geared swivel ring, yoke, an armoured receiver with a
+  sloped front, a long barrel with a muzzle brake, a side ammo box with yellow/black hazard stripes and
+  a sensor pod with a **glowing red eye**.
+- **Deliberately not cartoony:** realistic metal materials, hard bevelled edges, no outlines. The
+  clash with the cute cel-shaded chipmunks is the joke.
+- It **swivels to aim at whoever's turn it is**, tilting down at them (three moving parts: mount,
+  swivel, gun).
+- **Tension:** servo whirr + ratchet clicks as it tracks, and a targeting beep that speeds up as the
+  pile grows. _(To confirm.)_
+- **The ending:** it locks onto the loser, red eye flaring, then fires: muzzle flash, camera shake.
 
 ## The ending (gore)
 
-- **Opponent loses:** cannonball to the face. Cartoon red splash, a few flying bits, the chipmunk goes
+- **Opponent loses:** shot in the face by the turret. Cartoon red splash, a few flying bits, the chipmunk goes
   stiff with X-eyes and topples off their stool. Everyone else freezes mid-smile for a beat.
-- **You lose:** the cannon turns to your camera, BOOM, screen splatter that drips and fades.
+- **You lose:** the turret turns to your camera, BANG, screen splatter that drips and fades.
 - Bright cartoon red only, quick, no realism. _(Level to confirm.)_
 - Steam: needs the violence/gore mature-content answers in the content survey.
 
@@ -106,4 +110,5 @@ stools as seats, little hanging lights. Warm browns and greens with pops of red 
 
 ## Previews
 
-Preview renders live in `docs/previews/`, made by the scripts in `tools/blender/`.
+Preview renders live in `docs/previews/`, made by the scripts in `tools/blender/`
+(`chipmunk.py`, `turret.py`, `render_previews.py`).
