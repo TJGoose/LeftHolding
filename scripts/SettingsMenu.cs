@@ -8,15 +8,13 @@ namespace LeftHolding.Game;
 /// <summary>
 /// Settings screen: General, Graphics and Audio tabs. Changes apply as soon as they're made and are
 /// saved when leaving the screen (Back or Esc). "Restore defaults" resets the tab that's showing.
-/// Built in code like the other menus; placeholder look until the art pass (UI-MENU).
+/// Built in code like the other menus, in the shared cartoon style (<see cref="MenuStyle"/>).
 /// </summary>
 public partial class SettingsMenu : Control
 {
     private const float LabelWidth = 380f;
     private const float ControlWidth = 360f;
 
-    private static readonly Color HeadingColour = new(0.95f, 0.85f, 0.55f);
-    private static readonly Color NoteColour = new(0.82f, 0.82f, 0.84f);
 
     private TabContainer _tabs = null!;
     private OptionButton? _windowSize;
@@ -29,13 +27,12 @@ public partial class SettingsMenu : Control
 
     public override void _Ready()
     {
-        Theme = new Theme { DefaultFontSize = 22 };
+        var column = MenuStyle.BuildScreen(this, "SETTINGS");
+        MenuStyle.AddCharacter(this, "chipmunk_cocoa_cards", new Vector2(0.1f, 0.98f), 300f, mirror: true);
+        MenuStyle.AddCharacter(this, "chipmunk_peaches_point", new Vector2(0.905f, 0.98f), 300f, mirror: true,
+            phase: 1.2f, delay: 0.3f);
 
-        var column = MenuStyle.BuildScreen(this);
-        column.AddChild(MenuStyle.Title("SETTINGS", 72));
-        column.AddChild(MenuStyle.Gap(12f));
-
-        _tabs = new TabContainer { CustomMinimumSize = new Vector2(LabelWidth + ControlWidth + 120f, 540f) };
+        _tabs = new TabContainer { CustomMinimumSize = new Vector2(LabelWidth + ControlWidth + 120f, 500f) };
         _tabs.AddThemeFontSizeOverride("font_size", 24);
         column.AddChild(_tabs);
         BuildTabs();
@@ -202,10 +199,10 @@ public partial class SettingsMenu : Control
     {
         var note = new Label
         {
-            Text = "There's no sound in the game yet. These levels are ready for when it arrives.",
+            Text = "The turret's sounds play as sound effects. Music and ambience are coming later.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Modulate = NoteColour,
         };
+        MenuStyle.Colour(note, MenuStyle.NoteColour);
         note.AddThemeFontSizeOverride("font_size", 18);
         page.AddChild(note);
 
@@ -343,7 +340,10 @@ public partial class SettingsMenu : Control
         if (page.GetChildCount() > 0)
             page.AddChild(MenuStyle.Gap(8f));
 
-        var label = new Label { Text = text.ToUpperInvariant(), Modulate = HeadingColour };
+        var label = new Label { Text = text.ToUpperInvariant() };
+        MenuStyle.Colour(label, MenuStyle.HeadingColour);
+        if (MenuStyle.DisplayFont is { } font)
+            label.AddThemeFontOverride("font", font);
         label.AddThemeFontSizeOverride("font_size", 20);
         page.AddChild(label);
         page.AddChild(new HSeparator());
@@ -432,10 +432,10 @@ public partial class SettingsMenu : Control
         return row;
     }
 
-    private static Label FixedValue(string text) => new()
+    private static Label FixedValue(string text)
     {
-        Text = text,
-        VerticalAlignment = VerticalAlignment.Center,
-        Modulate = NoteColour,
-    };
+        var label = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center };
+        MenuStyle.Colour(label, MenuStyle.NoteColour);
+        return label;
+    }
 }

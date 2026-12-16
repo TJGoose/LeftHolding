@@ -86,7 +86,10 @@ src/LeftHolding.Core/     Rules engine (pure C#)
 scripts/                  Godot (presentation)
   Main.cs                 App root: MainMenu -> SinglePlayerSetup / SettingsMenu -> GameTable
   MainMenu.cs, MenuSky.cs Title screen: sky drawn in code, logo, posed chipmunks, fancy buttons
-  SinglePlayerSetup.cs, SettingsMenu.cs, MenuStyle.cs   Other menu screens (built in code); MenuStyle.FancyButton
+  SinglePlayerSetup.cs, SettingsMenu.cs   Sub-menus (built in code)
+  MenuStyle.cs            Shared cartoon look: BuildScreen (sky, title, cream card), CartoonTheme for all
+                          controls, FancyButton/MenuButton, AddCharacter (posed chipmunks). Colour text with
+                          MenuStyle.Colour, not Modulate (Modulate darkens the ink).
   GameTable.cs            3D scene: room, table, lamp, camera, HUD, director; Esc -> "Are you sure?"
   GameDirector.cs         Engine <-> table glue: turn loop, bots, input, card layout, turret, ending
   TableLayout.cs          All positions; table radius scales with player count; camera poses
