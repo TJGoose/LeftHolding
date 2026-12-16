@@ -48,10 +48,10 @@ public partial class SinglePlayerSetup : Control
 
     public override void _Ready()
     {
-        var column = MenuStyle.BuildScreen(this);
-
-        column.AddChild(MenuStyle.Title("SINGLE PLAYER", 72));
-        column.AddChild(MenuStyle.Gap(20f));
+        var column = MenuStyle.BuildScreen(this, "SINGLE PLAYER");
+        MenuStyle.AddCharacter(this, "chipmunk_chestnut_wave", new Vector2(0.17f, 0.98f), 330f, mirror: true);
+        MenuStyle.AddCharacter(this, "chipmunk_honey_cheer", new Vector2(0.83f, 0.98f), 330f, mirror: false,
+            phase: 1.2f, delay: 0.3f);
 
         // ---- players ----
         column.AddChild(MenuStyle.Caption("Players at the table"));
@@ -79,13 +79,14 @@ public partial class SinglePlayerSetup : Control
         }
 
         _playersSummary = MenuStyle.Caption("", 20);
+        MenuStyle.Colour(_playersSummary, MenuStyle.NoteColour);
         column.AddChild(_playersSummary);
         column.AddChild(MenuStyle.Gap(16f));
 
         // ---- advanced options (collapsed by default) ----
-        _advancedToggle = MenuStyle.MenuButton("Show advanced options");
-        _advancedToggle.AddThemeFontSizeOverride("font_size", 22);
-        _advancedToggle.CustomMinimumSize = new Vector2(320f, 44f);
+        _advancedToggle = MenuStyle.MenuButton("Show advanced options", width: 340f);
+        _advancedToggle.AddThemeFontSizeOverride("font_size", 20);
+        _advancedToggle.CustomMinimumSize = new Vector2(340f, 48f);
         _advancedToggle.Pressed += ToggleAdvanced;
         column.AddChild(_advancedToggle);
 
@@ -124,6 +125,7 @@ public partial class SinglePlayerSetup : Control
         deckRow.AddChild(_moreCards);
 
         _deckNote = MenuStyle.Caption("", 20);
+        MenuStyle.Colour(_deckNote, MenuStyle.NoteColour);
         _advanced.AddChild(_deckNote);
         _advanced.AddChild(MenuStyle.Gap(16f));
 
@@ -152,6 +154,7 @@ public partial class SinglePlayerSetup : Control
         burnRow.AddChild(_longerRun);
 
         _burnNote = MenuStyle.Caption("", 18);
+        MenuStyle.Colour(_burnNote, MenuStyle.NoteColour);
         _advanced.AddChild(_burnNote);
 
         _advanced.AddChild(MenuStyle.Gap(24f));
