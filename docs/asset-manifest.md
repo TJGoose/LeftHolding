@@ -46,7 +46,7 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| PROP-TURRET | `assets/props/turret.glb` | own placeholder in `Turret.cs` | **Made by:** Claude (`tools/blender/turret.py`, exported by `export_assets.py`). Original realistic sentry turret hanging over the table centre; origin at the ceiling point, hung at y = 2.05 (`TableLayout.TurretMount`). Nodes: `TurretMount` > `TurretSwivel` (yaws) > `TurretGun` (pitches; pivot 0.47 m below the origin, barrel along +Z, muzzle ~0.72 m from the pivot). Realistic materials, no outline, no cel shading. ~11.7k tris. Hidden from the overhead view; casts no shadow. | 🟨 |
+| PROP-TURRET | `assets/props/turret.glb` | own placeholder in `Turret.cs` | **Made by:** Claude (`tools/blender/turret.py`, exported by `export_assets.py`). Original realistic sentry turret hanging over the table centre; origin at the ceiling point, hung at y = 2.05 (`TableLayout.TurretMount`). Exported at 0.6 scale (`TURRET_SCALE`, on the root node): ~0.41 m tall, ~0.25 m wide. Nodes: `TurretMount` > `TurretSwivel` (yaws) > `TurretGun` (pitches; pivot 0.28 m below the origin, barrel along +Z, muzzle ~0.43 m from the pivot). Realistic materials, no outline, no cel shading. ~11.7k tris. Hidden from the overhead view; casts no shadow. | 🟨 |
 | VFX-MUZZLE-FLASH | (light, in code) | n/a | Orange OmniLight3D flash at the muzzle + recoil, in `Turret.Fire`. | 🟨 |
 | VFX-SPLASH | (particles, in code) | n/a | Cartoon red blobs from the loser's face (`Gore.Splash`). | 🟨 |
 

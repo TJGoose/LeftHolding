@@ -33,6 +33,9 @@ DECALS = Path("/tmp/lh_decals")
 # from swamping the table (1.3 was far too big: heads ~0.75 m wide, poking into the table).
 CHIPMUNK_SCALE = 0.9
 
+# The turret is modelled ~0.68 m tall with a ~0.74 m barrel; full size swamped the table.
+TURRET_SCALE = 0.6
+
 
 def make_decals():
     for script in ("mouths.py", "eyes.py", "blush.py"):
@@ -60,6 +63,8 @@ def bake_face_textures():
 def export_turret():
     common.reset_scene()
     mount, _, _ = build_turret(aim_down_deg=0)
+    # Scale on the root node; children (swivel, gun) and their pivots scale with it.
+    mount.scale = (TURRET_SCALE,) * 3
     common.export_glb(PROP_DIR / "turret.glb", [mount])
 
 

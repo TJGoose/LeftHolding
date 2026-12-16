@@ -17,7 +17,10 @@ public partial class Turret : Node3D
     private const string SwivelNodeName = "TurretSwivel";
     private const string GunNodeName = "TurretGun";
 
-    /// <summary>Distance from the gun's pivot to the muzzle, along the barrel.</summary>
+    /// <summary>
+    /// Distance from the gun's pivot to the muzzle, along the barrel, in the gun's own units (the model's
+    /// root node scales it down to ~0.43 m in the world).
+    /// </summary>
     private const float MuzzleDistance = 0.72f;
 
     private const float RecoilDistance = 0.07f;
