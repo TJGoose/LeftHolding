@@ -640,9 +640,11 @@ public partial class GameDirector : Node3D
             var view = _cards[card.Id];
             // A lowered hand shows only plain card backs: no selection or playable tint.
             bool hiddenHand = zone == CardSource.Hand && _handLowered;
-            bool playable = !hiddenHand && myTurn && zone is not null && zone == activeSource &&
-                            zone != CardSource.FaceDown && PlayRules.CanPlayOn(card, state.PileValue);
-            view.SetState(revealed, !hiddenHand && _selected.Contains(card.Id), playable);
+            bool playingFrom = !hiddenHand && myTurn && zone is not null && zone == activeSource &&
+                               zone != CardSource.FaceDown;
+            bool canPlay = PlayRules.CanPlayOn(card, state.PileValue);
+            view.SetState(revealed, !hiddenHand && _selected.Contains(card.Id), playable: playingFrom && canPlay,
+                blocked: playingFrom && !canPlay);
             view.MoveTo(target, seconds);
         }
 

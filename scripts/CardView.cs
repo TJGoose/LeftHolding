@@ -17,12 +17,15 @@ namespace LeftHolding.Game;
 /// </summary>
 public partial class CardView : Node3D
 {
-    public const float Width = 0.063f;
-    public const float Length = 0.088f;
+    /// <summary>Cards are 10% bigger than a real 63 x 88 mm card, so they read better from the seat.</summary>
+    public const float SizeScale = 1.1f;
+
+    public const float Width = 0.063f * SizeScale;
+    public const float Length = 0.088f * SizeScale;
     public const float Thickness = 0.002f;
 
     /// <summary>Corner radius; matches the art (tools/textures/cards.py: 32 px of 504).</summary>
-    public const float CornerRadius = 0.004f;
+    public const float CornerRadius = 0.004f * SizeScale;
 
     /// <summary>How far the selected/playable rim sticks out past the card's edge.</summary>
     private const float RimWidth = 0.0035f;
@@ -31,6 +34,12 @@ public partial class CardView : Node3D
     private static readonly Color SelectedRim = new("#ffd23f");
     private static readonly Color PlayableRim = new("#5fd16f");
     private static readonly Color SelectedTint = new(1f, 0.96f, 0.82f);
+
+    /// <summary>Too low to play: the face is greyed a little under the red cross.</summary>
+    private static readonly Color BlockedTint = new(0.72f, 0.72f, 0.74f);
+
+    private static readonly Color CrossRed = new("#d8343a");
+    private static readonly Color CrossInk = new("#2b1a10");
 
     // Placeholder look, used only when the card art is missing.
     private static readonly Color NumberColor = new(0.86f, 0.86f, 0.84f);
@@ -41,6 +50,7 @@ public partial class CardView : Node3D
     private static readonly Dictionary<string, Texture2D?> Textures = new();
     private static Mesh? _cardMesh;
     private static Mesh? _rimMesh;
+    private static StandardMaterial3D? _crossMaterial;
     private static StandardMaterial3D? _backMaterial;
     private static StandardMaterial3D? _edgeMaterial;
 
@@ -48,6 +58,7 @@ public partial class CardView : Node3D
     private Texture2D? _faceTexture;
     private StandardMaterial3D _rimMaterial = null!;
     private MeshInstance3D _rim = null!;
+    private MeshInstance3D _cross = null!;
 
     // Placeholder only.
     private Label3D? _faceText;
@@ -86,6 +97,25 @@ public partial class CardView : Node3D
             Visible = false,
         };
         view.AddChild(view._rim);
+
+        // Red cross over the face when the card is too low to play. Just above the face, one-sided,
+        // so it only shows from the face side.
+        view._cross = new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(Width * 0.86f, Length * 0.86f) },
+            MaterialOverride = _crossMaterial ??= new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                AlbedoTexture = CrossTexture(),
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0f, Thickness / 2f + 0.0004f, 0f),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Visible = false,
+        };
+        view.AddChild(view._cross);
 
         // Click target for the director's ray cast.
         var area = new Area3D();
@@ -170,8 +200,12 @@ public partial class CardView : Node3D
     }
 
     /// <param name="revealed">The local player may see this card's face. Otherwise the face shows nothing.</param>
-    public void SetState(bool revealed, bool selected, bool playable)
+    /// <param name="blocked">
+    /// It's your turn and this card is one you're playing from, but it's too low for the pile: red cross.
+    /// </param>
+    public void SetState(bool revealed, bool selected, bool playable, bool blocked = false)
     {
+        _cross.Visible = blocked && revealed;
         _rim.Visible = selected || playable;
         _rimMaterial.AlbedoColor = selected ? SelectedRim : PlayableRim;
 
@@ -185,7 +219,44 @@ public partial class CardView : Node3D
         var texture = revealed ? _faceTexture : LoadTexture(AssetManifest.CardHiddenFacePath);
         _faceMaterial.AlbedoTexture = texture;
         _faceMaterial.EmissionTexture = texture;
-        _faceMaterial.AlbedoColor = selected ? SelectedTint : Colors.White;
+        _faceMaterial.AlbedoColor = selected ? SelectedTint : blocked && revealed ? BlockedTint : Colors.White;
+    }
+
+    /// <summary>A chunky cartoon X: red strokes with a dark outline and rounded ends, transparent elsewhere.</summary>
+    private static ImageTexture CrossTexture()
+    {
+        const int w = 128, h = 178;
+        var image = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+        var a1 = new Vector2(16f, 22f);
+        var b1 = new Vector2(w - 16f, h - 22f);
+        var a2 = new Vector2(w - 16f, 22f);
+        var b2 = new Vector2(16f, h - 22f);
+        const float red = 11f, ink = 16f;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                float d = Mathf.Min(DistanceToSegment(p, a1, b1), DistanceToSegment(p, a2, b2));
+                if (d > ink)
+                    continue;
+                var c = d > red ? CrossInk : CrossRed;
+                c.A = Mathf.Clamp(ink - d, 0f, 1f); // soft outer edge
+                if (d > red - 1f && d <= red)
+                    c = CrossRed.Lerp(CrossInk, d - (red - 1f)); // blend red into the outline
+                image.SetPixel(x, y, c);
+            }
+        }
+
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a;
+        float t = Mathf.Clamp((p - a).Dot(ab) / ab.LengthSquared(), 0f, 1f);
+        return p.DistanceTo(a + ab * t);
     }
 
     public void MoveTo(Transform3D target, double seconds)
