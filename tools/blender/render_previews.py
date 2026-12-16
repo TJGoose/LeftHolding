@@ -52,7 +52,7 @@ def render_paws(variant="chestnut"):
     common.setup_render(720, 540, samples=40)
     build_chipmunk(variant)
     common.add_sun((55, 0, -35), energy=2.5)
-    common.add_camera((-0.35, -0.95, 0.5), (0, -0.12, 0.33), lens=50)
+    common.add_camera((-0.4, -1.0, 0.45), (0, -0.05, 0.32), lens=45)
     raw = TMP / f"paws_{variant}.png"
     common.render(raw)
     composite(raw, OUT / f"paws_{variant}.png")

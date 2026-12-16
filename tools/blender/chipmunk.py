@@ -94,37 +94,27 @@ def build_chipmunk(variant="chestnut"):
 
 
 def build_arm(side, fur, paw):
-    """Upper arm and forearm (bent at the elbow) ending in a paw with four fingers and a thumb,
-    resting in front of the tummy. `side` is -1 (character's right) or +1."""
+    """Arm hanging down by the side with a slight bend at the elbow, ending in a mitten paw
+    (rounded mitt + small thumb). Set into the body so there's no gap under the arm.
+    `side` is -1 (character's right) or +1."""
     s = side
-    shoulder = Vector((0.165 * s, -0.03, 0.47))
-    elbow = Vector((0.235 * s, -0.08, 0.35))
-    wrist = Vector((0.19 * s, -0.19, 0.29))
+    # Body half-width is ~0.18 at shoulder height and ~0.22 at its widest (z 0.33), so these
+    # points keep the arm overlapping the body all the way down.
+    shoulder = Vector((0.16 * s, 0.0, 0.48))
+    elbow = Vector((0.205 * s, -0.015, 0.34))
+    wrist = Vector((0.215 * s, -0.035, 0.225))
 
-    parts = limb(f"UpperArm{s}", shoulder, elbow, 0.045, fur, radius_end=0.04)
-    parts += limb(f"Forearm{s}", elbow, wrist, 0.04, fur, radius_end=0.034)
+    parts = limb(f"UpperArm{s}", shoulder, elbow, 0.046, fur, radius_end=0.042)
+    parts += limb(f"Forearm{s}", elbow, wrist, 0.042, fur, radius_end=0.037)
 
-    # Paw frame: `forward` along the forearm, `across` the knuckles, `up` the back of the paw.
-    forward = (wrist - elbow).normalized()
-    across = Vector((1, 0, 0))
-    up = forward.cross(across).normalized()
-    across = up.cross(forward).normalized()
+    down = (wrist - elbow).normalized()
+    mitt_centre = wrist + down * 0.04
+    parts.append(sphere(f"Mitt{s}", 0.048, tuple(mitt_centre), (0.85, 0.72, 1.2), paw, segments=32, rings=16))
 
-    palm_centre = wrist + forward * 0.032
-    parts.append(sphere(f"Palm{s}", 0.042, tuple(palm_centre), (1, 1, 1), paw, segments=32, rings=16))
-
-    # Four short, slightly fanned fingers from the front edge of the palm.
-    for i, offset in enumerate((-0.027, -0.009, 0.009, 0.027)):
-        base = palm_centre + forward * 0.03 + across * offset
-        fan = forward + across * offset * 3.0 - up * 0.35  # curl a little
-        tip = base + fan.normalized() * 0.04
-        parts += limb(f"Finger{s}_{i}", base, tip, 0.0125, paw, radius_end=0.011)
-
-    # Thumb on the inner side (towards the body's centre line).
-    inner = across * (-s)
-    thumb_base = palm_centre + inner * 0.03 + forward * 0.005
-    thumb_tip = thumb_base + (inner * 0.6 + forward * 0.8).normalized() * 0.035
-    parts += limb(f"Thumb{s}", thumb_base, thumb_tip, 0.013, paw, radius_end=0.0115)
+    # Small thumb on the front of the mitt, pointing forward and slightly in.
+    thumb_base = mitt_centre + Vector((-0.012 * s, -0.03, 0.012))
+    thumb_tip = thumb_base + Vector((-0.012 * s, -0.022, -0.016))
+    parts += limb(f"Thumb{s}", thumb_base, thumb_tip, 0.017, paw, radius_end=0.015)
     return parts
 
 
