@@ -88,21 +88,23 @@ Later: first-person paws for the local player (`CHAR-HANDS`).
 
 ## Cards
 
-Cards are currently grey slabs with the value printed on them (`scripts/CardView.cs`).
-Physical size: **63 × 88 mm** (standard poker), 2 mm thick placeholder.
+**Made by:** Claude (`tools/textures/cards.py`, drawn with Pillow; numbers in Archivo Black, SIL OFL).
+504 × 704 px each (drawn for a 63 × 88 mm card; in game cards are 10% bigger, `CardView.SizeScale`), corners rounded to match the card mesh (radius 4 mm = 32 px).
+`CardView` builds a rounded slab in code: face art on top (+Y; the top of the image is the card's -Z
+end, the far edge for its owner), the back underneath, a dark edge, and a yellow (selected) or green
+(playable) rim just outside the edge. Cards in the row you're playing from that are too low for the
+pile get a red cartoon X, updated on every player's turn, (drawn in code) and a slight grey tint. Paths are in `AssetManifest.CardFacePath` / `CardBackPath` /
+`CardHiddenFacePath`. Without the art, the old grey slab with printed values is used.
 
 | ID | Path | Notes | Status |
 |---|---|---|---|
-| CARD-FACE-1 … CARD-FACE-10 | `assets/cards/face_01.png` … `face_10.png` | Number faces. No suits. Suggested 630 × 880 px. | ⬜ |
-| CARD-FACE-RESET | `assets/cards/face_reset.png` | Power card | ⬜ |
-| CARD-FACE-SEETHROUGH | `assets/cards/face_seethrough.png` | Power card | ⬜ |
-| CARD-FACE-REVERSE | `assets/cards/face_reverse.png` | Power card | ⬜ |
-| CARD-FACE-BURN | `assets/cards/face_burn.png` | Power card | ⬜ |
-| CARD-BACK | `assets/cards/back.png` | Shared back | ⬜ |
-| CARD-FACE-HIDDEN | `assets/cards/face_hidden.png` | Shown on the face side of any card you're not allowed to see (opponents' hands, face-down cards, draw/burn piles), e.g. a frosted/blurred design. Purely decorative: the real value is never rendered on hidden cards. | ⬜ |
-| CARD-MESH (optional) | `assets/cards/card.glb` | Rounded-corner card mesh, if wanted. UVs: top face = face texture, bottom = back. | ⬜ |
-
-(Card textures aren't wired up yet; `CardView` will load these paths in the art-pass milestone.)
+| CARD-FACE-1 … CARD-FACE-10 | `assets/cards/face_01.png` … `face_10.png` | Cream face, thick outline, big chunky number in a colour that runs from cool green (1) to hot red (10), corner indices, acorn pips. | 🟨 |
+| CARD-FACE-RESET | `assets/cards/face_reset.png` | Yellow sunburst, blue circular arrow around a 0, name banner. | 🟨 |
+| CARD-FACE-SEETHROUGH | `assets/cards/face_seethrough.png` | Magnifying glass over a card. | 🟨 |
+| CARD-FACE-REVERSE | `assets/cards/face_reverse.png` | Two purple curved arrows. | 🟨 |
+| CARD-FACE-BURN | `assets/cards/face_burn.png` | Cartoon flame (red/orange/yellow). | 🟨 |
+| CARD-BACK | `assets/cards/back.png` | Red, cream inner border, grid of acorns, acorn badge in the middle. | 🟨 |
+| CARD-FACE-HIDDEN | `assets/cards/face_hidden.png` | Frosted pale-blue stripes and a "?". Shown on the face side of any card you're not allowed to see (opponents' hands, face-down cards, draw/burn piles). The real value is never put on hidden cards. | 🟨 |
 
 ## Audio
 
@@ -152,6 +154,7 @@ The store-page note is written from this list.
 - 3D models: the five chipmunk characters (`assets/characters/chipmunk_*.glb`) and the ceiling turret
   (`assets/props/turret.glb`).
 - Textures: chipmunk face textures (mouths, eyes, blush) in `assets/characters/textures/`.
+- Card art: all number and power faces, the back and the hidden face (`assets/cards/`).
 - UI art: the screen splatter (`assets/ui/splatter.png`), the main-menu logo and the posed chipmunk
   images (`assets/ui/menu/`). (The menu's sky, clouds, rays and buttons are drawn by code, and the font
   is a third-party OFL font: neither is AI-generated art.)

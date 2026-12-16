@@ -1,4 +1,5 @@
 using Godot;
+using LeftHolding.Core;
 
 namespace LeftHolding.Game;
 
@@ -90,4 +91,24 @@ public static class AssetManifest
         $"CHAR-CHIPMUNK-{variant.ToUpperInvariant()}", $"res://assets/characters/chipmunk_{variant}.glb",
         new Vector3(0.45f, 1.0f, 0.4f),
         $"CHIPMUNK - {who}. Stands on a stool, origin between feet, faces +Z (toward table).");
+
+    // ---- cards (tools/textures/cards.py) -----------------------------------------------------------
+
+    private const string CardDir = "res://assets/cards/";
+
+    /// <summary>CARD-BACK: the shared back.</summary>
+    public const string CardBackPath = CardDir + "back.png";
+
+    /// <summary>CARD-FACE-HIDDEN: shown on the face side of any card the local player may not see.</summary>
+    public const string CardHiddenFacePath = CardDir + "face_hidden.png";
+
+    /// <summary>CARD-FACE-1..10 / CARD-FACE-&lt;POWER&gt; for a card.</summary>
+    public static string CardFacePath(Card card) => card.Power switch
+    {
+        PowerKind.Reset => CardDir + "face_reset.png",
+        PowerKind.SeeThrough => CardDir + "face_seethrough.png",
+        PowerKind.Reverse => CardDir + "face_reverse.png",
+        PowerKind.Burn => CardDir + "face_burn.png",
+        _ => CardDir + $"face_{card.Rank!.Value:00}.png",
+    };
 }
