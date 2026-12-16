@@ -12,9 +12,9 @@ namespace LeftHolding.Game;
 /// Glue between the rules engine and the 3D table. Owns the engine, asks bots or the local
 /// player for actions, applies them, logs the events and moves the cards.
 ///
-/// The bomb: passed to whoever just finished their turn (so the player whose turn it is never holds
-/// it), beeping faster as the pile grows, and set off on the player left holding cards. It's
-/// presentation only, derived from TurnStarted / PlayStarted / GameOver events.
+/// The bomb: sits with the player whose turn it is, passing on as each turn starts, beeping faster as
+/// the pile grows. When the last player gets out it passes to the one left holding cards and goes
+/// off. It's presentation only, derived from PlayStarted / TurnStarted / GameOver events.
 ///
 /// Greybox simplification: after each action the table is re-laid out from the current state
 /// in one tween. A proper per-event EventPlayer (card-by-card animation, character reactions)
@@ -48,8 +48,17 @@ public partial class GameDirector : Node3D
 
     private Bomb? _bomb;
 
-    /// <summary>Seat whose turn it currently is, as last seen in a TurnStarted event.</summary>
-    private int? _turnSeat;
+    /// <summary>
+    /// Card under the mouse that's focused: your hand, the row you're playing from, any face-up card, or
+    /// the play pile (stored as one of its cards; the whole top of the pile fans out).
+    /// </summary>
+    private int? _focusedCard;
+
+    /// <summary>Invisible hover zone over the play pile (see TableLayout.PileHoverZone).</summary>
+    private Area3D? _pileZone;
+
+    /// <summary>Seat currently holding the bomb.</summary>
+    private int? _bombSeat;
 
     /// <summary>Loser to blow up, set by GameOver and consumed by the turn loop.</summary>
     private int? _pendingExplosion;
@@ -88,7 +97,9 @@ public partial class GameDirector : Node3D
         _opponents.Clear();
         _selected.Clear();
         _waitingForLocal = false;
-        _turnSeat = null;
+        _bombSeat = null;
+        _focusedCard = null;
+        Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
         _pendingExplosion = null;
         _explosionDone = false;
 
@@ -98,6 +109,7 @@ public partial class GameDirector : Node3D
         _bots = Enumerable.Range(0, players).Select(i => (IBot)new SimpleBot(unchecked(seed + i))).ToArray();
 
         SpawnSeats(players);
+        SpawnPileZone();
         foreach (var card in _engine.State.AllCards())
         {
             var view = CardView.Create(card);
@@ -190,6 +202,8 @@ public partial class GameDirector : Node3D
     {
         // Stop any running turn loop; it checks the generation after every await.
         _generation++;
+        // Don't leave the pointing-hand cursor behind on the menus.
+        Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
     }
 
     private bool Submit(GameAction action)
@@ -303,19 +317,110 @@ public partial class GameDirector : Node3D
     public override void _PhysicsProcess(double delta)
     {
         // Ray casts must run during the physics step.
+        UpdateFocus(HoverTarget(GetViewport().GetMousePosition()));
+
         if (_pendingClick is not { } position)
             return;
         _pendingClick = null;
 
-        var from = Camera.ProjectRayOrigin(position);
-        var to = from + Camera.ProjectRayNormal(position) * 20f;
+        if (CardUnder(position) is { } view)
+            OnCardClicked(view.CardId);
+    }
+
+    private Area3D? AreaUnder(Vector2 screenPosition)
+    {
+        var from = Camera.ProjectRayOrigin(screenPosition);
+        var to = from + Camera.ProjectRayNormal(screenPosition) * 20f;
         var query = PhysicsRayQueryParameters3D.Create(from, to);
         query.CollideWithAreas = true;
         query.CollideWithBodies = false;
 
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
-        if (hit.Count > 0 && hit["collider"].AsGodotObject() is Area3D area && area.GetParent() is CardView view)
-            OnCardClicked(view.CardId);
+        return hit.Count > 0 ? hit["collider"].AsGodotObject() as Area3D : null;
+    }
+
+    private CardView? CardUnder(Vector2 screenPosition) => AreaUnder(screenPosition)?.GetParent() as CardView;
+
+    /// <summary>Card id under the pointer for hover purposes; the pile zone counts as the top pile card.</summary>
+    private int? HoverTarget(Vector2 screenPosition)
+    {
+        var area = AreaUnder(screenPosition);
+        if (area is not null && area == _pileZone)
+        {
+            var pile = _engine?.State.PlayPile;
+            return pile is { Count: > 0 } ? pile[pile.Count - 1].Id : null;
+        }
+
+        return (area?.GetParent() as CardView)?.CardId;
+    }
+
+    /// <summary>Focuses the hovered card if it can be focused, and re-lays out the focusable cards when that changes.</summary>
+    private void UpdateFocus(int? hoveredCard)
+    {
+        int? focus = hoveredCard is { } id && CanFocus(id) ? id : null;
+        if (focus == _focusedCard)
+            return;
+
+        if (_focusedCard is { } previous && _cards.TryGetValue(previous, out var oldView))
+            oldView.SetFocused(false);
+        _focusedCard = focus;
+        if (focus is { } current)
+            _cards[current].SetFocused(true);
+
+        // Pointing hand only where a click does something; looking at the pile / face-ups keeps the arrow.
+        bool clickable = focus is { } card && IsClickable(card);
+        Input.SetDefaultCursorShape(clickable ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
+        Relayout(0.12, focusOnly: true);
+    }
+
+    /// <summary>
+    /// Focusable cards: your hand (while raised); any face-up card at the table; your face-down cards
+    /// when you're playing from them; and the play pile (its top cards fan out). Hover is local only:
+    /// it changes nothing in the game and other players never see it.
+    /// </summary>
+    private bool CanFocus(int cardId)
+    {
+        if (_engine is null || _engine.State.Phase == Phase.Finished)
+            return false;
+
+        var state = _engine.State;
+        var me = state.Players[LocalSeat];
+        if (me.Hand.Any(c => c.Id == cardId))
+            return !_handLowered;
+
+        if (state.PlayPile.Any(c => c.Id == cardId))
+            return true;
+
+        if (state.Players.Any(p => p.FaceUp.Any(c => c.Id == cardId)))
+            return true;
+
+        return me.ActiveSource == CardSource.FaceDown && me.FaceDown.Any(c => c.Id == cardId);
+    }
+
+    /// <summary>Cards a click acts on: your hand, or the row you're playing from.</summary>
+    private bool IsClickable(int cardId)
+    {
+        if (_engine is null)
+            return false;
+
+        var me = _engine.State.Players[LocalSeat];
+        bool inActiveRow = me.ActiveSource switch
+        {
+            CardSource.Hand => me.Hand.Any(c => c.Id == cardId),
+            CardSource.FaceUp => me.FaceUp.Any(c => c.Id == cardId),
+            CardSource.FaceDown => me.FaceDown.Any(c => c.Id == cardId),
+            _ => false,
+        };
+        return inActiveRow || me.Hand.Any(c => c.Id == cardId);
+    }
+
+    private void SpawnPileZone()
+    {
+        _pileZone = new Area3D { Name = "PileHoverZone" };
+        _pileZone.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = TableLayout.PileHoverZoneSize } });
+        AddChild(_pileZone);
+        _pileZone.GlobalTransform = _layout.PileHoverZone;
+        _seatProps.Add(_pileZone);
     }
 
     private void OnCardClicked(int cardId)
@@ -399,7 +504,7 @@ public partial class GameDirector : Node3D
 
     // ---- bomb ----------------------------------------------------------------------------------
 
-    /// <summary>Moves the bomb when a turn ends, keeps its beeping in step with the pile, and notes the loser.</summary>
+    /// <summary>Moves the bomb to whoever's turn it is, keeps its beeping in step with the pile, and notes the loser.</summary>
     private void TrackBomb(IReadOnlyList<GameEvent> events)
     {
         if (_engine is null || _bomb is null)
@@ -410,20 +515,18 @@ public partial class GameDirector : Node3D
             switch (e)
             {
                 case PlayStarted started:
-                    // Starts with the player "before" the first player, as if they'd just had a turn.
-                    GiveBomb(PreviousSeat(started.FirstSeat));
+                    // The first player starts with it.
+                    GiveBomb(started.FirstSeat);
                     _bomb.Arm(true);
                     break;
 
                 case TurnStarted turn:
-                    // A new player's turn: the one who just finished takes the bomb.
-                    // (An extra turn for the same player doesn't move it.)
-                    if (_turnSeat is { } finished && finished != turn.Seat)
-                        GiveBomb(finished);
-                    _turnSeat = turn.Seat;
+                    // Whoever's turn it is holds the bomb. (An extra turn for the same player doesn't move it.)
+                    GiveBomb(turn.Seat);
                     break;
 
                 case GameOver over:
+                    // The last player out hands it to the one left holding cards (PlayExplosion moves it there).
                     _pendingExplosion = over.Loser;
                     break;
             }
@@ -432,14 +535,13 @@ public partial class GameDirector : Node3D
         _bomb.SetPileSize(_engine.State.PlayPile.Count);
     }
 
-    private void GiveBomb(int seat) =>
-        _bomb?.MoveTo(_layout.BombSpot(seat), 0.45 * GameSettings.SpeedFactor);
-
-    private int PreviousSeat(int seat)
+    private void GiveBomb(int seat)
     {
-        int players = _layout.Players;
-        int direction = _engine?.State.Direction ?? 1;
-        return ((seat - direction) % players + players) % players;
+        if (_bomb is null || _bombSeat == seat)
+            return;
+
+        _bombSeat = seat;
+        _bomb.MoveTo(_layout.BombSpot(seat), 0.45 * GameSettings.SpeedFactor);
     }
 
     /// <summary>Bomb to the loser, frantic beeping, then the blast: flash, shake, and a reaction.</summary>
@@ -482,10 +584,23 @@ public partial class GameDirector : Node3D
     }
 
     /// <summary>Moves every card to where the current state says it should be.</summary>
-    private void Relayout(double seconds)
+    /// <param name="focusOnly">
+    /// Only move cards that hover focus can affect (your cards, the play pile, face-up rows), so other
+    /// moves in progress aren't rushed.
+    /// </param>
+    private void Relayout(double seconds, bool focusOnly = false)
     {
         if (_engine is null)
             return;
+
+        // Drop focus from a card that's no longer focusable (played, picked up, hand lowered...).
+        if (_focusedCard is { } focusedId && !CanFocus(focusedId))
+        {
+            if (_cards.TryGetValue(focusedId, out var stale))
+                stale.SetFocused(false);
+            _focusedCard = null;
+            Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
+        }
 
         var state = _engine.State;
         var me = state.Players[LocalSeat];
@@ -503,28 +618,50 @@ public partial class GameDirector : Node3D
             view.MoveTo(target, seconds);
         }
 
-        for (int i = 0; i < state.DrawPile.Count; i++)
-            Place(state.DrawPile[i], _layout.DrawPile(i), revealed: false);
-        for (int i = 0; i < state.PlayPile.Count; i++)
-            Place(state.PlayPile[i], _layout.PlayPile(i, state.PlayPile[i].Id), revealed: true);
-        for (int i = 0; i < state.BurnPile.Count; i++)
-            Place(state.BurnPile[i], _layout.BurnPile(i), revealed: false);
+        if (!focusOnly)
+        {
+            for (int i = 0; i < state.DrawPile.Count; i++)
+                Place(state.DrawPile[i], _layout.DrawPile(i), revealed: false);
+            for (int i = 0; i < state.BurnPile.Count; i++)
+                Place(state.BurnPile[i], _layout.BurnPile(i), revealed: false);
+        }
+
+        // Play pile: when any of it is focused, the top few cards fan out.
+        var pile = state.PlayPile;
+        bool pileFocused = _focusedCard is { } focusId && pile.Any(c => c.Id == focusId);
+        int fanCount = Math.Min(pile.Count, TableLayout.PileFanCount);
+        for (int i = 0; i < pile.Count; i++)
+        {
+            int fanSlot = pileFocused && i >= pile.Count - fanCount ? i - (pile.Count - fanCount) : -1;
+            Place(pile[i], _layout.PlayPile(i, pile[i].Id, fanSlot, fanCount), revealed: true);
+        }
 
         foreach (var player in state.Players)
         {
             int seat = player.Seat;
             bool local = seat == LocalSeat;
 
-            for (int i = 0; i < player.FaceDown.Count; i++)
-                Place(player.FaceDown[i], _layout.FaceDown(seat, i), revealed: false, local ? CardSource.FaceDown : null);
+            bool Focused(Card card) => card.Id == _focusedCard;
+
+            // Opponents' face-down cards and hands are never focused.
+            if (local || !focusOnly)
+            {
+                for (int i = 0; i < player.FaceDown.Count; i++)
+                    Place(player.FaceDown[i], _layout.FaceDown(seat, i, local && Focused(player.FaceDown[i])), revealed: false, local ? CardSource.FaceDown : null);
+            }
+
             for (int i = 0; i < player.FaceUp.Count; i++)
-                Place(player.FaceUp[i], _layout.FaceUp(seat, i), revealed: true, local ? CardSource.FaceUp : null);
+                Place(player.FaceUp[i], _layout.FaceUp(seat, i, Focused(player.FaceUp[i])), revealed: true, local ? CardSource.FaceUp : null);
+
+            if (focusOnly && !local)
+                continue;
 
             var hand = local ? player.Hand.OrderBy(SortKey).ToList() : player.Hand.ToList();
+            int focusedIndex = local ? hand.FindIndex(c => c.Id == _focusedCard) : -1;
             for (int i = 0; i < hand.Count; i++)
             {
                 var target = local
-                    ? _layout.LocalHand(seat, i, hand.Count, _selected.Contains(hand[i].Id), _handLowered)
+                    ? _layout.LocalHand(seat, i, hand.Count, _selected.Contains(hand[i].Id), _handLowered, focusedIndex)
                     : _layout.OpponentHand(seat, i, hand.Count);
                 Place(hand[i], target, revealed: local && !_handLowered, local ? CardSource.Hand : null);
             }
@@ -545,7 +682,7 @@ public partial class GameDirector : Node3D
         {
             Phase.ChoosingFaceUp => "Setup",
             Phase.Finished => "Game over",
-            _ => state.CurrentSeat == LocalSeat ? "YOUR TURN" : $"Seat {state.CurrentSeat} is thinking...",
+            _ => state.CurrentSeat == LocalSeat ? "YOUR TURN" : $"Player {state.CurrentSeat} is thinking...",
         };
         string beat = state.PileValue == 0 ? "anything" : state.PileValue.ToString();
         Hud.SetStatus($"{turn}    Beat: {beat}    Draw pile: {state.DrawPile.Count}    Burned: {state.BurnPile.Count}    Direction: {(state.Direction > 0 ? "+1" : "-1")}");
@@ -589,6 +726,10 @@ public partial class GameDirector : Node3D
 
         if (EventText.PowerEffect(events, LocalSeat, _engine.State.PileValue) is { } popup)
             Hud.ShowPowerPopup(popup.Title, popup.Detail);
+
+        // Another player picked up: red notice. Same queue, so bots wait for it to be read too.
+        if (EventText.PickUpNotice(events, LocalSeat) is { } pickUp)
+            Hud.ShowPowerPopup(pickUp.Title, pickUp.Detail, PowerPopup.Red);
     }
 
     private void LogEvents(IEnumerable<GameEvent> events)

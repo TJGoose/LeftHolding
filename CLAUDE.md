@@ -105,7 +105,8 @@ the deck proposal and the Python balancing sim.
   can be played together. All copies of a value in a row burn the pile (adjustable: Off or 4..copies).
 - Hand refills to 3 while the draw pile lasts; then face-up cards; then face-down cards blind.
 - Deck per players: 52 (2–3), 66 (4), 76 (5), 80 (6); can be raised on the setup screen, never lowered.
-- The bomb is presentation only: it goes to whoever just finished their turn, beeps faster as the
+- The bomb is presentation only: it sits with whoever's turn it is (at the end, the last player out
+  passes it to the one left holding cards), beeps faster as the
   pile grows (the rate never drops: it follows the biggest pile so far, so pickups/burns don't slow it;
   silent only before the first card), and explodes on the loser.
 
@@ -119,6 +120,11 @@ the deck proposal and the Python balancing sim.
 - Game timing uses game-time timers (`CreateTimer(seconds, processAlways: false)`) so pausing works;
   bot delays scale with `GameSettings.SpeedFactor`; bots wait for power popups to be read.
 - Turn loops are `async` with a generation counter; check it after every await (new game / quit).
+- Hover focus: `GameDirector` ray-casts under the mouse every physics frame. Focusable: your raised hand,
+  any face-up card (opponents' zoom more), your face-down row when playing from it, and the play pile
+  (its top 4 cards fan out; an invisible `PileHoverZone` keeps the fan open). Focused poses come from
+  `TableLayout`; `CardView.SetFocused` enlarges the click area so lifting doesn't flicker. Hover is
+  local only and never goes through the engine, so other players will never see it.
 
 ## Godot gotchas we've hit
 

@@ -94,7 +94,7 @@ public partial class SettingsMenu : Control
 
         Heading(page, "On screen");
         Row(page, "Show game log", Toggle(GameSettings.ShowGameLog, on => GameSettings.ShowGameLog = on),
-            "The running list of moves in the top-left corner.");
+            "The list of moves in the bottom-left corner (click its header to open it).");
         Row(page, "Show controls reminder", Toggle(GameSettings.ShowControlsHint, on => GameSettings.ShowControlsHint = on));
 
         Heading(page, "Controls");

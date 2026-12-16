@@ -36,7 +36,7 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| PROP-BOMB | `assets/props/bomb.glb` | Ø0.12 sphere | The bomb. Sits on the table to the right of whoever just finished their turn, hops to the next player in an arc, and explodes on the loser. Origin at the bottom (it rests on the table). A small red light blinks on each beep (added in code); a fuse/LED on the model would suit it. Optional anims: `idle`, `beep` (pulse). | ⬜ |
+| PROP-BOMB | `assets/props/bomb.glb` | Ø0.12 sphere | The bomb. Sits on the table to the right of whoever's turn it is, hops to the next player in an arc, and explodes on the loser. Origin at the bottom (it rests on the table). A small red light blinks on each beep (added in code); a fuse/LED on the model would suit it. Optional anims: `idle`, `beep` (pulse). | ⬜ |
 | VFX-EXPLOSION | (particles, in code later) | n/a | Currently a white screen flash + camera shake. Real effect: smoke/sparks at the bomb. | ⬜ |
 
 ## Characters
@@ -110,13 +110,4 @@ Later:
 | UI-SETUP | `scripts/SinglePlayerSetup.cs` | Single-player setup screen (player count 2–6, deck size, same-rank burn rule, Start game, Back). Same placeholder look as the menu, shared via `scripts/MenuStyle.cs`. | ⬜ |
 | UI-FONT | `assets/ui/` | Title and body fonts (check the licence allows commercial use). | ⬜ |
 | UI-POPUP | `scripts/PowerPopup.cs` | Centre-screen power-card notice (title + one line, pops in and fades in ~1 s). Currently a dark rounded panel with amber text; could become per-card artwork/icons. | ⬜ |
-| UI-HUD | `scripts/Hud.cs` | In-game HUD. Currently a debug overlay. | ⬜ |
-
-## Steam AI disclosure
-
-Assets made by Claude that ship in the game or on the store page (pre-generated AI content). Keep this
-current; the store-page disclosure note is written from it.
-
-| ID | What | Notes |
-|---|---|---|
-| _(none yet)_ | | Placeholders that are replaced before release don't count. The code-generated placeholder beep (SFX-BOMB-BEEP) would count if it ships. |
+| UI-HUD | `scripts/Hud.cs`, `scripts/GameLogPanel.cs` | In-game HUD. Currently a debug overlay, plus a collapsible game log panel in the bottom-left corner (header bar + arrow, closed by default). | ⬜ |

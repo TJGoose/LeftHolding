@@ -14,8 +14,8 @@ public static class EventText
     /// </summary>
     public static (string Title, string Detail)? PowerEffect(IReadOnlyList<GameEvent> events, int localSeat, int pileValueAfter)
     {
-        string Who(int seat) => seat == localSeat ? "You" : $"Seat {seat}";
-        string GoesAgain(int seat) => seat == localSeat ? "You go again" : $"Seat {seat} goes again";
+        string Who(int seat) => seat == localSeat ? "You" : $"Player {seat}";
+        string GoesAgain(int seat) => seat == localSeat ? "You go again" : $"Player {seat} goes again";
 
         var played = events.OfType<CardsPlayed>().FirstOrDefault();
         var burned = events.OfType<PileBurned>().FirstOrDefault();
@@ -50,6 +50,24 @@ public static class EventText
         };
     }
 
+    /// <summary>
+    /// Notice for another player picking up the pile ("Player 2 has picked up!"), or null if nobody
+    /// did, or it was the local player (who already knows).
+    /// </summary>
+    public static (string Title, string Detail)? PickUpNotice(IReadOnlyList<GameEvent> events, int localSeat)
+    {
+        var pickUp = events.OfType<PilePickedUp>().FirstOrDefault();
+        if (pickUp is null || pickUp.Seat == localSeat)
+            return null;
+
+        int count = pickUp.Cards.Count;
+        string detail = $"Took {count} card{(count == 1 ? "" : "s")}";
+        if (events.OfType<FaceDownRevealed>().FirstOrDefault() is { } flip)
+            detail += $" after a blind flip ({flip.Card})";
+
+        return ($"Player {pickUp.Seat} has picked up!", detail);
+    }
+
     private static string CountWord(int n) => n switch
     {
         3 => "Three",
@@ -64,7 +82,7 @@ public static class EventText
     /// <summary>Returns null for events not worth logging.</summary>
     public static string? Describe(GameEvent e, int localSeat)
     {
-        string Who(int seat) => seat == localSeat ? "You" : $"Seat {seat}";
+        string Who(int seat) => seat == localSeat ? "You" : $"Player {seat}";
         string Cards(IReadOnlyList<Card> cards) => string.Join(" ", cards.Select(c => c.ToString()));
 
         return e switch

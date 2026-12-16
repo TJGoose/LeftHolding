@@ -25,6 +25,8 @@ public partial class CardView : Node3D
     private Color _baseColor;
     private string _text = "";
     private Tween? _tween;
+    private CollisionShape3D _hitArea = null!;
+    private bool _focused;
 
     public int CardId { get; private set; }
 
@@ -69,10 +71,27 @@ public partial class CardView : Node3D
 
         // Click target for the director's ray cast.
         var area = new Area3D();
-        area.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(Width, 0.01f, Length) } });
+        view._hitArea = new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(Width, 0.01f, Length) } };
+        area.AddChild(view._hitArea);
         view.AddChild(area);
 
         return view;
+    }
+
+    /// <summary>
+    /// While focused (hovered), the card is lifted toward the camera, so its click area is stretched
+    /// back over the near edge, where it was resting; otherwise moving off the old spot would drop the
+    /// focus and the card would flicker up and down.
+    /// </summary>
+    public void SetFocused(bool focused)
+    {
+        if (_focused == focused)
+            return;
+
+        _focused = focused;
+        var box = (BoxShape3D)_hitArea.Shape;
+        box.Size = focused ? new Vector3(Width * 1.1f, 0.02f, Length * 1.7f) : new Vector3(Width, 0.01f, Length);
+        _hitArea.Position = focused ? new Vector3(0f, 0f, Length * 0.35f) : Vector3.Zero;
     }
 
     public void SetState(bool revealed, bool selected, bool playable)
