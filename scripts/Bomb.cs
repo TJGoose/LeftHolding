@@ -150,7 +150,7 @@ public partial class Bomb : Node3D
 }
 
 /// <summary>
-/// The bomb's beep. Uses the hand-made sound at <see cref="AssetManifest.BombBeepSound"/> if it
+/// The bomb's beep. Uses the real sound at <see cref="AssetManifest.BombBeepSound"/> if it
 /// exists; otherwise a plain placeholder tone generated in code (a short sine blip), the audio
 /// equivalent of a grey box.
 /// </summary>
