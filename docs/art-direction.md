@@ -43,7 +43,8 @@ Up to 5 opponents (plus the player's own paws later). One shared body, told apar
 - **Mouths are textures, not geometry.** The muzzle carries a mouth image; swapping the image changes the
   expression (cheap, easy to animate). Expressions: **happy** (open grin, default), **smile**,
   **nervous** (wobbly line), **shocked** ("O"), **dead** (flat line, tongue out) for the ending.
-  Drawn by `tools/textures/mouths.py`. Eyes may get the same treatment later (e.g. X-eyes when dead).
+  Drawn by `tools/textures/mouths.py`. Eyes work the same way: the pupil and highlights are painted on the eye whites
+  (`tools/textures/eyes.py`: **open**, and **dead** X-eyes for the ending), so pupils never poke out.
 
 **Variants** (fur colour + accessory; names are placeholders)
 

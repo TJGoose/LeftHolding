@@ -117,6 +117,7 @@ if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "chestnut"
     import subprocess
     subprocess.run([sys.executable, str(HERE.parent / "textures" / "mouths.py"), str(MOUTHS)], check=True)
+    subprocess.run([sys.executable, str(HERE.parent / "textures" / "eyes.py"), str(MOUTHS)], check=True)
     if which == "expressions":
         render_expressions("chestnut")
         print("done")

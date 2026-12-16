@@ -26,14 +26,14 @@ VARIANTS = {
 CREAM = "fff0cc"
 
 
-def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mouths"):
+def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mouths", eye_style="open"):
+    """`mouth_dir` holds both the mouth (tools/textures/mouths.py) and eye (tools/textures/eyes.py) textures."""
     fur_hex, stripe_hex, tail_hex, accessory = VARIANTS[variant]
     fur = toon_material(f"{variant}_fur", fur_hex)
     stripe = toon_material(f"{variant}_stripe", stripe_hex)
     tail_fur = toon_material(f"{variant}_tail", tail_hex)
     cream = toon_material("cream", CREAM, glow=0.85)
-    white = toon_material("eye_white", "ffffff", glow=0.9)
-    black = toon_material("pupil", "1b120c", glow=0.2)
+    eye_mat = decal_material(f"eye_{eye_style}", "ffffff", Path(mouth_dir) / f"eye_{eye_style}.png", glow=0.9)
     nose = toon_material("nose", "3a2418", glow=0.4)
     muzzle_mat = decal_material(f"muzzle_{expression}", CREAM, Path(mouth_dir) / f"mouth_{expression}.png")
     blush = toon_material("blush", "ff9fb4", glow=0.85)
@@ -70,9 +70,7 @@ def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mo
         parts += [
             sphere(f"Cheek{side}", 0.10, (0.15 * side, -0.19, 0.66), (1.0, 0.8, 0.85), cream),
             sphere(f"Blush{side}", 0.04, (0.17 * side, -0.262, 0.675), (1.0, 0.3, 0.7), blush),
-            sphere(f"Eye{side}", 0.075, (0.10 * side, -0.225, 0.80), (0.9, 0.55, 1.1), white),
-            sphere(f"Pupil{side}", 0.045, (0.095 * side, -0.265, 0.79), (0.9, 0.5, 1.1), black),
-            sphere(f"Shine{side}", 0.015, (0.08 * side, -0.29, 0.815), (1, 0.6, 1), white),
+            eye(f"Eye{side}", side, eye_mat),
             sphere(f"Ear{side}", 0.07, (0.19 * side, 0.0, 0.97), (1.0, 0.45, 1.1), fur),
             sphere(f"InnerEar{side}", 0.045, (0.19 * side, -0.025, 0.965), (1.0, 0.3, 1.0), inner_ear),
             *build_arm(side, fur, cream),
@@ -94,6 +92,15 @@ def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mo
     character = join(parts, f"Chipmunk_{variant}")
     add_outline(character, thickness=0.008)
     return character
+
+
+def eye(name, side, material):
+    """Eye white with the pupil and highlights painted on (front-projection UVs), so the pupil can't
+    poke out past the white at an angle."""
+    obj = sphere(name, 1.0, (0.10 * side, -0.225, 0.80), (0.0675, 0.0413, 0.0825), material,
+                 segments=48, rings=24)
+    front_project_uvs(obj)
+    return obj
 
 
 def muzzle(material):
