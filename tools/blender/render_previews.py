@@ -47,6 +47,17 @@ def render_chipmunk(variant):
     composite(raw, OUT / f"chipmunk_{variant}.png")
 
 
+def render_paws(variant="chestnut"):
+    common.reset_scene()
+    common.setup_render(720, 540, samples=40)
+    build_chipmunk(variant)
+    common.add_sun((55, 0, -35), energy=2.5)
+    common.add_camera((-0.35, -0.95, 0.5), (0, -0.12, 0.33), lens=50)
+    raw = TMP / f"paws_{variant}.png"
+    common.render(raw)
+    composite(raw, OUT / f"paws_{variant}.png")
+
+
 def render_cannon():
     common.reset_scene()
     common.setup_render(720, 900, samples=40)
@@ -65,6 +76,8 @@ if __name__ == "__main__":
     variants = list(VARIANTS) if which == "all" else [which]
     for v in variants:
         render_chipmunk(v)
+    if which in ("all", "chestnut"):
+        render_paws("chestnut")
     if which in ("all", "chestnut", "cannon"):
         render_cannon()
     print("done")

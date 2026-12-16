@@ -5,7 +5,9 @@ Roughly 1.0 m tall standing (scaled to the seat slot on export).
 """
 import math
 
-from common import add_outline, cylinder, join, sphere, toon_material, torus
+from mathutils import Vector
+
+from common import add_outline, cylinder, join, limb, sphere, toon_material, torus
 
 VARIANTS = {
     # name: (fur, dark stripe, tail, accessory)
@@ -54,7 +56,7 @@ def build_chipmunk(variant="chestnut"):
     parts = [
         sphere("Body", 0.22, (0, 0, 0.33), (1.0, 0.92, 1.12), fur, paint=body_paint, segments=64, rings=32),
         # Belly patch as its own smooth shape (painted faces leave stair-steps).
-        sphere("Belly", 0.16, (0, -0.135, 0.31), (0.85, 0.45, 1.0), cream),
+        sphere("Belly", 0.16, (0, -0.145, 0.31), (0.85, 0.5, 1.0), cream),
         sphere("Head", 0.27, (0, -0.02, 0.74), (1.08, 0.98, 0.95), fur, paint=head_paint, segments=96, rings=48),
         sphere("Muzzle", 0.10, (0, -0.24, 0.66), (1.15, 0.75, 0.8), cream),
         sphere("Nose", 0.035, (0, -0.315, 0.70), (1.3, 0.8, 0.9), nose),
@@ -72,9 +74,7 @@ def build_chipmunk(variant="chestnut"):
             sphere(f"Shine{side}", 0.015, (0.08 * side, -0.29, 0.815), (1, 0.6, 1), white),
             sphere(f"Ear{side}", 0.07, (0.19 * side, 0.0, 0.97), (1.0, 0.45, 1.1), fur),
             sphere(f"InnerEar{side}", 0.045, (0.19 * side, -0.025, 0.965), (1.0, 0.3, 1.0), inner_ear),
-            sphere(f"Arm{side}", 0.055, (0.19 * side, -0.10, 0.38), (0.8, 0.8, 1.5), fur,
-                   rotation=(math.radians(35), math.radians(-20 * side), 0)),
-            sphere(f"Paw{side}", 0.045, (0.17 * side, -0.17, 0.30), (1, 1, 0.9), cream),
+            *build_arm(side, fur, cream),
             sphere(f"Foot{side}", 0.08, (0.1 * side, -0.07, 0.07), (0.9, 1.4, 0.55), fur),
         ]
 
@@ -91,6 +91,41 @@ def build_chipmunk(variant="chestnut"):
     character = join(parts, f"Chipmunk_{variant}")
     add_outline(character, thickness=0.008)
     return character
+
+
+def build_arm(side, fur, paw):
+    """Upper arm and forearm (bent at the elbow) ending in a paw with four fingers and a thumb,
+    resting in front of the tummy. `side` is -1 (character's right) or +1."""
+    s = side
+    shoulder = Vector((0.165 * s, -0.03, 0.47))
+    elbow = Vector((0.235 * s, -0.08, 0.35))
+    wrist = Vector((0.19 * s, -0.19, 0.29))
+
+    parts = limb(f"UpperArm{s}", shoulder, elbow, 0.045, fur, radius_end=0.04)
+    parts += limb(f"Forearm{s}", elbow, wrist, 0.04, fur, radius_end=0.034)
+
+    # Paw frame: `forward` along the forearm, `across` the knuckles, `up` the back of the paw.
+    forward = (wrist - elbow).normalized()
+    across = Vector((1, 0, 0))
+    up = forward.cross(across).normalized()
+    across = up.cross(forward).normalized()
+
+    palm_centre = wrist + forward * 0.032
+    parts.append(sphere(f"Palm{s}", 0.042, tuple(palm_centre), (1, 1, 1), paw, segments=32, rings=16))
+
+    # Four short, slightly fanned fingers from the front edge of the palm.
+    for i, offset in enumerate((-0.027, -0.009, 0.009, 0.027)):
+        base = palm_centre + forward * 0.03 + across * offset
+        fan = forward + across * offset * 3.0 - up * 0.35  # curl a little
+        tip = base + fan.normalized() * 0.04
+        parts += limb(f"Finger{s}_{i}", base, tip, 0.0125, paw, radius_end=0.011)
+
+    # Thumb on the inner side (towards the body's centre line).
+    inner = across * (-s)
+    thumb_base = palm_centre + inner * 0.03 + forward * 0.005
+    thumb_tip = thumb_base + (inner * 0.6 + forward * 0.8).normalized() * 0.035
+    parts += limb(f"Thumb{s}", thumb_base, thumb_tip, 0.013, paw, radius_end=0.0115)
+    return parts
 
 
 def build_accessory(kind):

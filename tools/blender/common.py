@@ -134,6 +134,20 @@ def cylinder(name, radius, depth, location=(0, 0, 0), rotation=(0, 0, 0), materi
     return obj
 
 
+def limb(name, start, end, radius, material, radius_end=None):
+    """Capsule from `start` to `end` (a tapered cylinder with rounded ends), for arms and fingers."""
+    start, end = Vector(start), Vector(end)
+    axis = end - start
+    r_end = radius if radius_end is None else radius_end
+    tube = cylinder(f"{name}_tube", radius, axis.length, (start + end) / 2,
+                    axis.to_track_quat("Z", "Y").to_euler(), material, radius_top=r_end, vertices=24)
+    return [
+        tube,
+        sphere(f"{name}_a", radius, tuple(start), material=material, segments=24, rings=12),
+        sphere(f"{name}_b", r_end, tuple(end), material=material, segments=24, rings=12),
+    ]
+
+
 def torus(name, major, minor, location=(0, 0, 0), rotation=(0, 0, 0), material=None):
     bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=48,
                                      minor_segments=16, location=location, rotation=rotation)
