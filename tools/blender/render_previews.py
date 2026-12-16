@@ -14,7 +14,9 @@ from PIL import Image  # noqa: E402
 
 import common  # noqa: E402
 from turret import build_turret  # noqa: E402
-from chipmunk import VARIANTS, build_chipmunk  # noqa: E402
+from chipmunk import EXPRESSIONS, VARIANTS, build_chipmunk  # noqa: E402
+
+MOUTHS = Path("/tmp/lh_mouths")
 
 OUT = HERE.parent.parent / "docs" / "previews"
 TMP = Path("/tmp/lh_renders")
@@ -58,6 +60,28 @@ def render_paws(variant="chestnut"):
     composite(raw, OUT / f"paws_{variant}.png")
 
 
+def render_expressions(variant="chestnut"):
+    """Head close-ups of every mouth expression, side by side."""
+    import subprocess
+    subprocess.run([sys.executable, str(HERE.parent / "textures" / "mouths.py"), str(MOUTHS)], check=True)
+    tiles = []
+    for expression in EXPRESSIONS:
+        common.reset_scene()
+        common.setup_render(420, 420, samples=32)
+        build_chipmunk(variant, expression, MOUTHS)
+        common.add_sun((55, 0, -35), energy=2.5)
+        common.add_camera((-0.3, -1.05, 0.78), (0, -0.1, 0.72), lens=50)
+        raw = TMP / f"expr_{expression}.png"
+        common.render(raw)
+        tile = backdrop((420, 420)).convert("RGBA")
+        tile.alpha_composite(Image.open(raw).convert("RGBA"))
+        tiles.append(tile.convert("RGB"))
+    sheet = Image.new("RGB", (420 * len(tiles), 420))
+    for i, tile in enumerate(tiles):
+        sheet.paste(tile, (i * 420, 0))
+    sheet.save(OUT / f"expressions_{variant}.png")
+
+
 def render_turret():
     common.reset_scene()
     common.setup_render(900, 760, samples=48)
@@ -91,6 +115,12 @@ if __name__ == "__main__":
     TMP.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
     which = sys.argv[1] if len(sys.argv) > 1 else "chestnut"
+    import subprocess
+    subprocess.run([sys.executable, str(HERE.parent / "textures" / "mouths.py"), str(MOUTHS)], check=True)
+    if which == "expressions":
+        render_expressions("chestnut")
+        print("done")
+        sys.exit(0)
     variants = list(VARIANTS) if which == "all" else ([] if which == "turret" else [which])
     for v in variants:
         render_chipmunk(v)

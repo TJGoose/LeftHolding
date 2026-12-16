@@ -4,10 +4,15 @@ Built from rounded primitives, cel-shaded with bold outlines. Blender axes: Z up
 Roughly 1.0 m tall standing (scaled to the seat slot on export).
 """
 import math
+from pathlib import Path
 
 from mathutils import Vector
 
-from common import add_outline, cylinder, join, limb, sphere, toon_material, torus
+from common import (add_outline, cylinder, decal_material, front_project_uvs, join, limb, sphere,
+                    toon_material, torus)
+
+# Mouth expression textures (tools/textures/mouths.py). Swapping the muzzle's texture changes the face.
+EXPRESSIONS = ("happy", "smile", "nervous", "shocked", "dead")
 
 VARIANTS = {
     # name: (fur, dark stripe, tail, accessory)
@@ -21,7 +26,7 @@ VARIANTS = {
 CREAM = "fff0cc"
 
 
-def build_chipmunk(variant="chestnut"):
+def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mouths"):
     fur_hex, stripe_hex, tail_hex, accessory = VARIANTS[variant]
     fur = toon_material(f"{variant}_fur", fur_hex)
     stripe = toon_material(f"{variant}_stripe", stripe_hex)
@@ -30,8 +35,7 @@ def build_chipmunk(variant="chestnut"):
     white = toon_material("eye_white", "ffffff", glow=0.9)
     black = toon_material("pupil", "1b120c", glow=0.2)
     nose = toon_material("nose", "3a2418", glow=0.4)
-    mouth = toon_material("mouth", "8e1f33", glow=0.7)
-    tongue = toon_material("tongue", "ff7f92", glow=0.8)
+    muzzle_mat = decal_material(f"muzzle_{expression}", CREAM, Path(mouth_dir) / f"mouth_{expression}.png")
     blush = toon_material("blush", "ff9fb4", glow=0.85)
     inner_ear = toon_material("inner_ear", "f2a7a0")
 
@@ -58,11 +62,8 @@ def build_chipmunk(variant="chestnut"):
         # Belly patch as its own smooth shape (painted faces leave stair-steps).
         sphere("Belly", 0.16, (0, -0.145, 0.31), (0.85, 0.5, 1.0), cream),
         sphere("Head", 0.27, (0, -0.02, 0.74), (1.08, 0.98, 0.95), fur, paint=head_paint, segments=96, rings=48),
-        sphere("Muzzle", 0.10, (0, -0.24, 0.66), (1.15, 0.75, 0.8), cream),
+        muzzle(muzzle_mat),
         sphere("Nose", 0.035, (0, -0.315, 0.70), (1.3, 0.8, 0.9), nose),
-        # Big open grin: the lower half of a flattened sphere (a "D" lying on its back).
-        sphere("Mouth", 0.08, (0, -0.30, 0.625), (1.35, 0.42, 0.75), mouth, keep=lambda c: c.z <= 0.02),
-        sphere("Tongue", 0.035, (0, -0.318, 0.582), (1.3, 0.35, 0.55), tongue),
     ]
 
     for side in (-1, 1):
@@ -88,9 +89,19 @@ def build_chipmunk(variant="chestnut"):
 
     parts += build_accessory(accessory)
 
+    # The muzzle goes first: the joined mesh keeps the first object's UV map (the mouth texture needs it).
+    parts.sort(key=lambda o: o.name != "Muzzle")
     character = join(parts, f"Chipmunk_{variant}")
     add_outline(character, thickness=0.008)
     return character
+
+
+def muzzle(material):
+    """Cream muzzle that carries the mouth texture: a bit bigger and lower than the old one so the
+    whole mouth area sits on it. UVs are a front projection (see tools/textures/mouths.py)."""
+    obj = sphere("Muzzle", 1.0, (0, -0.235, 0.64), (0.13, 0.085, 0.10), material, segments=64, rings=32)
+    front_project_uvs(obj)
+    return obj
 
 
 def build_arm(side, fur, paw):

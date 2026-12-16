@@ -133,6 +133,48 @@ def apply_modifiers(objects):
             bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
+def decal_material(name: str, base_hex: str, image_path, glow: float = 0.85):
+    """Toon material whose colour is `base_hex` with an RGBA image laid over it by the image's alpha
+    (uses the mesh's UV map). Used for the chipmunk muzzle + mouth expression texture."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(image_path))
+    tex.extension = "CLIP"
+    mix_rgb = nodes.new("ShaderNodeMix")
+    mix_rgb.data_type = "RGBA"
+    mix_rgb.inputs["A"].default_value = hex_colour(base_hex)
+    links.new(tex.outputs["Alpha"], mix_rgb.inputs["Factor"])
+    links.new(tex.outputs["Color"], mix_rgb.inputs["B"])
+    toon = nodes.new("ShaderNodeBsdfToon")
+    toon.component = "DIFFUSE"
+    toon.inputs["Size"].default_value = 0.7
+    toon.inputs["Smooth"].default_value = 0.04
+    emit = nodes.new("ShaderNodeEmission")
+    mix = nodes.new("ShaderNodeMixShader")
+    mix.inputs["Fac"].default_value = glow
+    links.new(mix_rgb.outputs["Result"], toon.inputs["Color"])
+    links.new(mix_rgb.outputs["Result"], emit.inputs["Color"])
+    links.new(toon.outputs["BSDF"], mix.inputs[1])
+    links.new(emit.outputs["Emission"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    mat.diffuse_color = hex_colour(base_hex)
+    return mat
+
+
+def front_project_uvs(obj):
+    """UVs as a straight front projection of the unit sphere: u = 0.5 + x/2, v = 0.5 + z/2
+    (call before scaling is applied, i.e. right after `sphere()`)."""
+    mesh = obj.data
+    uv = mesh.uv_layers.new(name="UVMap")
+    for loop in mesh.loops:
+        co = mesh.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (0.5 + co.x * 0.5, 0.5 + co.z * 0.5)
+
+
 def outline_material():
     """Black where the inverted hull faces the camera's side (its back faces), transparent elsewhere."""
     if OUTLINE_NAME in bpy.data.materials:
