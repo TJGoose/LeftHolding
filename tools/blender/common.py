@@ -33,7 +33,7 @@ def _plain_material(name, colour_rgba, roughness=0.9, metallic=0.0, image=None):
     bsdf.inputs["Metallic"].default_value = metallic
     if image is not None:
         tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
-        tex.image = bpy.data.images.load(str(image))
+        tex.image = bpy.data.images.load(str(image), check_existing=True)
         mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     mat.diffuse_color = colour_rgba
     return mat
@@ -430,3 +430,112 @@ def add_camera(location, target, lens=50):
 def render(path):
     bpy.context.scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
+
+
+# ---- textured / glowing materials and UV projections (environment) -------------------------------
+
+def textured_material(name: str, image_path, glow: float = 0.55, tint: str | None = None):
+    """Cel-shaded material coloured by an image (via the mesh's UVs), optionally tinted.
+    Export: a plain Principled material with the image as base colour (embedded in the .glb)."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    if EXPORT["enabled"]:
+        colour = hex_colour(tint) if tint else (1, 1, 1, 1)
+        return _plain_material(name, colour, image=image_path)
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(image_path))
+    colour = tex.outputs["Color"]
+    if tint:
+        mul = nodes.new("ShaderNodeMix")
+        mul.data_type = "RGBA"
+        mul.blend_type = "MULTIPLY"
+        mul.inputs["Factor"].default_value = 1.0
+        links.new(colour, mul.inputs["A"])
+        mul.inputs["B"].default_value = hex_colour(tint)
+        colour = mul.outputs["Result"]
+    toon = nodes.new("ShaderNodeBsdfToon")
+    toon.component = "DIFFUSE"
+    toon.inputs["Size"].default_value = 0.7
+    toon.inputs["Smooth"].default_value = 0.04
+    emit = nodes.new("ShaderNodeEmission")
+    mix = nodes.new("ShaderNodeMixShader")
+    mix.inputs["Fac"].default_value = glow
+    links.new(colour, toon.inputs["Color"])
+    links.new(colour, emit.inputs["Color"])
+    links.new(toon.outputs["BSDF"], mix.inputs[1])
+    links.new(emit.outputs["Emission"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    mat.diffuse_color = hex_colour(tint) if tint else (0.6, 0.4, 0.25, 1)
+    return mat
+
+
+def glow_material(name: str, colour: str, strength: float = 3.0):
+    """Self-lit (light bulbs, window sky). Export: Principled with emission, which the game keeps
+    as-is (ToonStyle leaves emissive materials alone)."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    if EXPORT["enabled"]:
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Base Color"].default_value = hex_colour(colour)
+        bsdf.inputs["Emission Color"].default_value = hex_colour(colour)
+        bsdf.inputs["Emission Strength"].default_value = strength
+    else:
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        nodes.clear()
+        out = nodes.new("ShaderNodeOutputMaterial")
+        emit = nodes.new("ShaderNodeEmission")
+        emit.inputs["Color"].default_value = hex_colour(colour)
+        emit.inputs["Strength"].default_value = strength
+        links.new(emit.outputs["Emission"], out.inputs["Surface"])
+    mat.diffuse_color = hex_colour(colour)
+    return mat
+
+
+def _uv_layer(mesh):
+    return mesh.uv_layers.get("UVMap") or mesh.uv_layers.new(name="UVMap")
+
+
+def planar_uvs(obj, scale=1.0, centre=(0.0, 0.0), axes=("x", "y")):
+    """UVs from world-space coordinates on two axes: u = (a - centre) / scale + 0.5, same for v.
+    For floors and tops: axes x/y. Call after transforms are applied (or on world positions)."""
+    bpy.context.view_layer.update()
+    mesh = obj.data
+    uv = _uv_layer(mesh)
+    mw = obj.matrix_world
+    for loop in mesh.loops:
+        co = mw @ mesh.vertices[loop.vertex_index].co
+        a, b = getattr(co, axes[0]), getattr(co, axes[1])
+        uv.data[loop.index].uv = ((a - centre[0]) / scale + 0.5, (b - centre[1]) / scale + 0.5)
+
+
+def cylindrical_uvs(obj, repeats_around=4, height_scale=1.0, axis="z", centre=(0.0, 0.0)):
+    """UVs wrapped round an axis: u = angle / 2pi * repeats (a whole number, so the seam matches),
+    v = height / height_scale. Faces that straddle the seam get their u fixed so it doesn't smear."""
+    bpy.context.view_layer.update()
+    mesh = obj.data
+    uv = _uv_layer(mesh)
+    mw = obj.matrix_world
+    for poly in mesh.polygons:
+        us = []
+        for li in poly.loop_indices:
+            co = mw @ mesh.vertices[mesh.loops[li].vertex_index].co
+            if axis == "z":
+                a, b, h = co.x - centre[0], co.y - centre[1], co.z
+            elif axis == "x":
+                a, b, h = co.y - centre[0], co.z - centre[1], co.x
+            else:
+                a, b, h = co.x - centre[0], co.z - centre[1], co.y
+            u = (math.atan2(b, a) / math.tau + 0.5) * repeats_around
+            us.append((li, u, h / height_scale))
+        top = max(u for _, u, _ in us)
+        for li, u, v in us:
+            if top - u > repeats_around / 2:   # wrapped round the seam
+                u += repeats_around
+            uv.data[li].uv = (u, v)

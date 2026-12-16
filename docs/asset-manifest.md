@@ -34,13 +34,18 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 
 ## Environment
 
-| ID | Path | Placeholder size (W×H×D) | Notes | Status |
+**Made by:** Claude (`tools/blender/environment.py`, textures from `tools/textures/wood.py`, exported by
+`python3 tools/blender/export_assets.py environment`). The tree bar: inside a hollow tree, warm wood,
+cel-shaded in game (`ToonStyle`), outlines on the props. Glowing parts (bulbs, lanterns, window sky) are
+emissive and keep their glow. Previews: `docs/previews/tree_bar_seat.png`, `tree_bar_overview.png`.
+
+| ID | Path | Size | Notes | Status |
 |---|---|---|---|---|
-| ENV-ROOM | `assets/environment/room.glb` | 8 × 0.02 × 8 | Floor/walls. Origin at floor centre, under the table. | ⬜ |
-| ENV-TABLE | `assets/environment/table.glb` | Ø1.9, 0.75 high (cylinder) | Round table. **Author it at Ø1.9 m with the playing surface at y = 0.75.** Origin at floor centre. At runtime it's scaled in X/Z only, by player count: 2p Ø1.3, 3p Ø1.4, 4p Ø1.6, 5p Ø1.8, 6p Ø1.9 (`TableLayout.RadiusFor`). Keep details that would look wrong stretched (e.g. a central pedestal) roughly round, or we can switch to one model per size later. | ⬜ |
-| ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | **Not placed at the moment:** the turret hangs over the table centre now. The light is an OmniLight3D in `GameTable.cs` at y = 2.6, above the turret. Little hanging lights come with the den (art direction). | ⬜ |
-| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | Your seat only, 0.4 m beyond the table edge. Origin at floor centre, front +Z. | ⬜ |
-| PROP-STOOL | `assets/environment/stool.glb` | Ø0.4, 0.45 high (cylinder) | One per chipmunk, under its feet, 0.4 m beyond the table edge. Origin at floor centre. Mushroom stool (art direction). | ⬜ |
+| ENV-ROOM | `assets/environment/room.glb` | Ø8.4 m, walls 3.3 m, cone ceiling to 5 m | Nodes: **Room** (plank floor, bulging tree walls, ceiling, round red/yellow rug, curved bar on the far side (-Z in game) with jars, bottles and mugs, barrels, "THE NUT HOUSE" sign, two knot-hole windows with sky, fairy lights, bracket mushrooms, round door behind your seat), **Beam** (branch across the ceiling, bottom at y = 2.05: the turret hangs from it) and **Lanterns** (two, at x = ±0.8, glow at y = 1.8; `GameTable` adds warm lights there). Beam and Lanterns are hidden in the overhead view and cast no shadows. ~40k tris, 4 embedded 512 px textures, 1.6 MB. | 🟨 |
+| ENV-TABLE | `assets/environment/table.glb` | Ø1.9, 0.75 high | Tree stump: bark sides flaring at the foot, growth rings on top (with a crack), seven roots. **Authored at Ø1.9 m, playing surface at y = 0.75**, origin at floor centre; scaled in X/Z only by player count (2p Ø1.3 … 6p Ø1.9, `TableLayout.RadiusFor`), roots stretch with it. ~4.4k tris. | 🟨 |
+| ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | **Not placed:** the turret hangs over the table centre and the room has lanterns. The main light is an OmniLight3D in `GameTable.cs` at y = 1.97, under the beam. | ⬜ |
+| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | Your seat, 0.4 m beyond the table edge: the mushroom stool for now. Origin at floor centre, front +Z. | 🟨 |
+| PROP-STOOL | `assets/environment/stool.glb` | Ø0.48, 0.45 high | Mushroom stool (cream stem, red cap, white spots) under each chipmunk, cap top at 0.45 m (`TableLayout.StoolHeight`). Origin at floor centre. | 🟨 |
 
 ## Props
 
@@ -154,6 +159,8 @@ The store-page note is written from this list.
 - 3D models: the five chipmunk characters (`assets/characters/chipmunk_*.glb`) and the ceiling turret
   (`assets/props/turret.glb`).
 - Textures: chipmunk face textures (mouths, eyes, blush) in `assets/characters/textures/`.
+- Environment: the tree bar room (incl. its wood, rug and sign), the stump table and the mushroom
+  stools (`assets/environment/`).
 - Card art: all number and power faces, the back and the hidden face (`assets/cards/`).
 - UI art: the screen splatter (`assets/ui/splatter.png`), the main-menu logo and the posed chipmunk
   images (`assets/ui/menu/`). (The menu's sky, clouds, rays and buttons are drawn by code, and the font

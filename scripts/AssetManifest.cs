@@ -47,18 +47,24 @@ public static class AssetManifest
 
     public static readonly AssetSpec Room = new(
         "ENV-ROOM", "res://assets/environment/room.glb", new Vector3(8f, 0.02f, 8f),
-        "ROOM - floor/walls around the table. Origin at floor centre under the table.",
+        "ROOM - the tree bar. Origin at floor centre under the table. Nodes: Room, Beam, Lanterns.",
         LabelOffset: new Vector3(0f, 2.4f, -3.5f));
+
+    /// <summary>Nodes in room.glb that hang between the overhead camera and the table (hidden in that view).</summary>
+    public static readonly string[] RoomOverheadHidden = { "Beam", "Lanterns" };
+
+    /// <summary>Where the lanterns' glow is (lights are added there): x = +-0.8, y = 1.8, z = 0.</summary>
+    public static readonly Vector3[] LanternLights = { new(-0.8f, 1.8f, 0f), new(0.8f, 1.8f, 0f) };
 
     public static readonly AssetSpec Table = new(
         "ENV-TABLE", "res://assets/environment/table.glb", new Vector3(1.9f, 0.75f, 1.9f),
-        "TABLE - round, 1.9m diameter, playing surface at y = 0.75m. Origin at floor centre.",
+        "TABLE - tree stump, 1.9m diameter, playing surface at y = 0.75m. Origin at floor centre.",
         Round: true,
         LabelOffset: new Vector3(1.4f, 1.0f, -0.4f));
 
     public static readonly AssetSpec Lamp = new(
         "ENV-LAMP", "res://assets/environment/lamp.glb", new Vector3(0.35f, 0.25f, 0.35f),
-        "LAMP - hangs above table centre. Origin at bottom of shade. Light is added in code.");
+        "LAMP - not placed: the turret hangs over the table centre; the room has lanterns instead.");
 
     public static readonly AssetSpec Stool = new(
         "PROP-STOOL", "res://assets/environment/stool.glb", new Vector3(0.4f, 0.45f, 0.4f),
@@ -69,7 +75,7 @@ public static class AssetManifest
 
     public static readonly AssetSpec Chair = new(
         "PROP-CHAIR", "res://assets/environment/chair.glb", new Vector3(0.45f, 0.9f, 0.45f),
-        "CHAIR - origin at floor centre, front faces +Z (toward table).");
+        "CHAIR - your seat (a mushroom stool for now). Origin at floor centre, front faces +Z (toward table).");
 
     /// <summary>
     /// The chipmunk opponents, one per seat (seat 1 gets the first...). Standing on a stool
