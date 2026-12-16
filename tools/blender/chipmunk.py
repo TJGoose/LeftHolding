@@ -36,7 +36,7 @@ def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mo
     eye_mat = decal_material(f"eye_{eye_style}", "ffffff", Path(mouth_dir) / f"eye_{eye_style}.png", glow=0.9)
     nose = toon_material("nose", "3a2418", glow=0.4)
     muzzle_mat = decal_material(f"muzzle_{expression}", CREAM, Path(mouth_dir) / f"mouth_{expression}.png")
-    blush = toon_material("blush", "ff9fb4", glow=0.85)
+    cheek_mat = decal_material("cheek_blush", CREAM, Path(mouth_dir) / "blush.png")
     inner_ear = toon_material("inner_ear", "f2a7a0")
 
     def body_paint(c):
@@ -68,8 +68,7 @@ def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mo
 
     for side in (-1, 1):
         parts += [
-            sphere(f"Cheek{side}", 0.10, (0.15 * side, -0.19, 0.66), (1.0, 0.8, 0.85), cream),
-            sphere(f"Blush{side}", 0.04, (0.17 * side, -0.262, 0.675), (1.0, 0.3, 0.7), blush),
+            cheek(f"Cheek{side}", side, cheek_mat),
             eye(f"Eye{side}", side, eye_mat),
             sphere(f"Ear{side}", 0.07, (0.19 * side, 0.0, 0.97), (1.0, 0.45, 1.1), fur),
             sphere(f"InnerEar{side}", 0.045, (0.19 * side, -0.025, 0.965), (1.0, 0.3, 1.0), inner_ear),
@@ -99,6 +98,13 @@ def eye(name, side, material):
     poke out past the white at an angle."""
     obj = sphere(name, 1.0, (0.10 * side, -0.225, 0.80), (0.0675, 0.0413, 0.0825), material,
                  segments=48, rings=24)
+    front_project_uvs(obj)
+    return obj
+
+
+def cheek(name, side, material):
+    """Cheek puff with the rosy blush painted on (front-projection UVs), flush with the surface."""
+    obj = sphere(name, 1.0, (0.15 * side, -0.19, 0.66), (0.10, 0.08, 0.085), material, segments=48, rings=24)
     front_project_uvs(obj)
     return obj
 

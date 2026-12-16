@@ -118,6 +118,7 @@ if __name__ == "__main__":
     import subprocess
     subprocess.run([sys.executable, str(HERE.parent / "textures" / "mouths.py"), str(MOUTHS)], check=True)
     subprocess.run([sys.executable, str(HERE.parent / "textures" / "eyes.py"), str(MOUTHS)], check=True)
+    subprocess.run([sys.executable, str(HERE.parent / "textures" / "blush.py"), str(MOUTHS)], check=True)
     if which == "expressions":
         render_expressions("chestnut")
         print("done")

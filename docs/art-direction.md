@@ -37,7 +37,8 @@ Up to 5 opponents (plus the player's own paws later). One shared body, told apar
 **Shared anatomy**
 - Big round head (about half their height), small pear-shaped body, short arms and legs.
 - Large round eyes: white with a big round dark pupil and a white highlight.
-- Small oval nose; puffy cheek pouches with a soft blush; small round ears.
+- Small oval nose; puffy cheek pouches with a soft blush painted flush on them (`tools/textures/blush.py`);
+  small round ears.
 - **Chipmunk stripes:** a dark stripe with light edging down the back and over the head; a light muzzle and belly.
 - A short, bushy, upright tail.
 - **Mouths are textures, not geometry.** The muzzle carries a mouth image; swapping the image changes the
