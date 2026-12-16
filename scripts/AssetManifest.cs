@@ -56,13 +56,20 @@ public static class AssetManifest
         "ENV-LAMP", "res://assets/environment/lamp.glb", new Vector3(0.35f, 0.25f, 0.35f),
         "LAMP - hangs above table centre. Origin at bottom of shade. Light is added in code.");
 
+    public static readonly AssetSpec Stool = new(
+        "PROP-STOOL", "res://assets/environment/stool.glb", new Vector3(0.4f, 0.45f, 0.4f),
+        "STOOL - a chipmunk stands on it. 0.45 m high, origin at floor centre.",
+        Round: true,
+        // Behind the stool (away from the table), so the chipmunk hides it from your seat.
+        LabelOffset: new Vector3(0f, 0.25f, -0.4f));
+
     public static readonly AssetSpec Chair = new(
         "PROP-CHAIR", "res://assets/environment/chair.glb", new Vector3(0.45f, 0.9f, 0.45f),
         "CHAIR - origin at floor centre, front faces +Z (toward table).");
 
     /// <summary>
-    /// The chipmunk opponents, one per seat (seat 1 gets the first...). Standing, origin at the floor
-    /// between the feet, facing +Z (the table). Face textures are swapped by <see cref="ChipmunkFace"/>.
+    /// The chipmunk opponents, one per seat (seat 1 gets the first...). Standing on a stool
+    /// (<see cref="Stool"/>), origin between the feet, facing +Z (the table). Face textures are swapped by <see cref="ChipmunkFace"/>.
     /// </summary>
     public static readonly AssetSpec[] Opponents =
     {
@@ -78,6 +85,6 @@ public static class AssetManifest
 
     private static AssetSpec Chipmunk(string variant, string who) => new(
         $"CHAR-CHIPMUNK-{variant.ToUpperInvariant()}", $"res://assets/characters/chipmunk_{variant}.glb",
-        new Vector3(0.5f, 1.45f, 0.45f),
-        $"CHIPMUNK - {who}. Standing, origin at floor between feet, faces +Z (toward table).");
+        new Vector3(0.45f, 1.0f, 0.4f),
+        $"CHIPMUNK - {who}. Stands on a stool, origin between feet, faces +Z (toward table).");
 }

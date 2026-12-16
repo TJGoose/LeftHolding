@@ -28,9 +28,10 @@ TEX_DIR = CHAR_DIR / "textures"
 PROP_DIR = ROOT / "assets" / "props"
 DECALS = Path("/tmp/lh_decals")
 
-# Chipmunks are modelled ~1.06 m tall (with hat); in game they stand at the table, so scale them up so
-# their eyes sit well above the 0.75 m table top.
-CHIPMUNK_SCALE = 1.3
+# Chipmunks are modelled ~1.1 m tall (with hat). In game they stand on a stool at the table
+# (TableLayout.StoolHeight), which lifts their faces to about eye height; 0.9 keeps their big heads
+# from swamping the table (1.3 was far too big: heads ~0.75 m wide, poking into the table).
+CHIPMUNK_SCALE = 0.9
 
 
 def make_decals():

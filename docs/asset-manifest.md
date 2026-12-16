@@ -39,7 +39,8 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 | ENV-ROOM | `assets/environment/room.glb` | 8 × 0.02 × 8 | Floor/walls. Origin at floor centre, under the table. | ⬜ |
 | ENV-TABLE | `assets/environment/table.glb` | Ø1.9, 0.75 high (cylinder) | Round table. **Author it at Ø1.9 m with the playing surface at y = 0.75.** Origin at floor centre. At runtime it's scaled in X/Z only, by player count: 2p Ø1.3, 3p Ø1.4, 4p Ø1.6, 5p Ø1.8, 6p Ø1.9 (`TableLayout.RadiusFor`). Keep details that would look wrong stretched (e.g. a central pedestal) roughly round, or we can switch to one model per size later. | ⬜ |
 | ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | **Not placed at the moment:** the turret hangs over the table centre now. The light is an OmniLight3D in `GameTable.cs` at y = 2.6, above the turret. Little hanging lights come with the den (art direction). | ⬜ |
-| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | One per seat, 0.4 m beyond the table edge. Origin at floor centre, front +Z. | ⬜ |
+| PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | Your seat only, 0.4 m beyond the table edge. Origin at floor centre, front +Z. | ⬜ |
+| PROP-STOOL | `assets/environment/stool.glb` | Ø0.4, 0.45 high (cylinder) | One per chipmunk, under its feet, 0.4 m beyond the table edge. Origin at floor centre. Mushroom stool (art direction). | ⬜ |
 
 ## Props
 
@@ -53,15 +54,16 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| CHAR-CHIPMUNK-CHESTNUT | `assets/characters/chipmunk_chestnut.glb` | 0.5 × 1.45 × 0.45 | **Made by:** Claude (`tools/blender/chipmunk.py`). Seat 1. Acorn cap. | 🟨 |
-| CHAR-CHIPMUNK-HONEY | `assets/characters/chipmunk_honey.glb` | 0.5 × 1.45 × 0.45 | **Made by:** Claude. Seat 2. Red neckerchief. | 🟨 |
-| CHAR-CHIPMUNK-COCOA | `assets/characters/chipmunk_cocoa.glb` | 0.5 × 1.45 × 0.45 | **Made by:** Claude. Seat 3. Round glasses. | 🟨 |
-| CHAR-CHIPMUNK-PEACHES | `assets/characters/chipmunk_peaches.glb` | 0.5 × 1.45 × 0.45 | **Made by:** Claude. Seat 4. Flower. | 🟨 |
-| CHAR-CHIPMUNK-PEBBLE | `assets/characters/chipmunk_pebble.glb` | 0.5 × 1.45 × 0.45 | **Made by:** Claude. Seat 5. Striped beanie. | 🟨 |
+| CHAR-CHIPMUNK-CHESTNUT | `assets/characters/chipmunk_chestnut.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude (`tools/blender/chipmunk.py`). Seat 1. Acorn cap. | 🟨 |
+| CHAR-CHIPMUNK-HONEY | `assets/characters/chipmunk_honey.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 2. Red neckerchief. | 🟨 |
+| CHAR-CHIPMUNK-COCOA | `assets/characters/chipmunk_cocoa.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 3. Round glasses. | 🟨 |
+| CHAR-CHIPMUNK-PEACHES | `assets/characters/chipmunk_peaches.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 4. Flower. | 🟨 |
+| CHAR-CHIPMUNK-PEBBLE | `assets/characters/chipmunk_pebble.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 5. Striped beanie. | 🟨 |
 | TEX-FACES | `assets/characters/textures/muzzle_{happy,smile,nervous,shocked,dead}.png`, `eye_{open,dead}.png`, `cheek_blush.png` | n/a | **Made by:** Claude (`tools/textures/mouths.py`, `eyes.py`, `blush.py`, baked by `export_assets.py`). Expressions are texture swaps (`ChipmunkFace.cs`) on the materials named `muzzle_*` and `eye_*`. | 🟨 |
 
-Chipmunks: standing, 0.25 m beyond the table edge, origin at the floor between the feet, front +Z toward
-the table, ~1.45 m tall with a hat (the model has scale 1.3 on its root node), ~7.6k tris each. Static
+Chipmunks: standing on a 0.45 m stool (PROP-STOOL), 0.4 m beyond the table edge, origin between the
+feet, front +Z toward the table, ~1.0 m tall with a hat (the model has scale 0.9 on its root node), head
+~0.53 m wide, face ~0.67 m above the feet (so ~1.12 m above the floor on the stool), ~7.6k tris each. Static
 for now (no skeleton yet). In game `ToonStyle.cs` makes their materials cel-shaded and turns the
 material named `Outline` (an inverted hull) into a flat dark outline, so keep those material names.
 Faces: happy normally, nervous while the turret is on them, shocked when someone is shot, dead mouth +

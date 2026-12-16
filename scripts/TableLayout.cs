@@ -37,7 +37,11 @@ public sealed class TableLayout
     /// <summary>Where each seat's cards start: just inside the table edge.</summary>
     private float EdgeRadius => TableRadius - 0.05f;
 
-    public float CharacterRadius => TableRadius + 0.25f;
+    /// <summary>Where the chipmunks (and their stools) stand: their fronts just behind the table edge.</summary>
+    public float CharacterRadius => TableRadius + 0.4f;
+
+    /// <summary>Height of the stool the chipmunks stand on, which lifts their faces to about eye height.</summary>
+    public const float StoolHeight = 0.45f;
 
     public float ChairRadius => TableRadius + 0.4f;
 
@@ -101,10 +105,14 @@ public sealed class TableLayout
     public static readonly Vector3 TurretMount = new(0f, 2.05f, 0f);
 
     /// <summary>
-    /// A standing chipmunk's face, in its own frame (origin at the floor, +Z toward the table):
-    /// head centre is ~0.96 m up; aim a little in front of it, at the muzzle.
+    /// A chipmunk's face, in its own frame (origin between its feet, +Z toward the table):
+    /// head centre is ~0.67 m up; aim a little in front of it, at the muzzle.
     /// </summary>
-    public static readonly Vector3 ChipmunkFaceSpot = new(0f, 0.97f, 0.25f);
+    public static readonly Vector3 ChipmunkFaceSpot = new(0f, 0.67f, 0.2f);
+
+    /// <summary>A chipmunk standing on its stool at a seat, front (+Z) facing the table.</summary>
+    public Transform3D CharacterSpot(int seat) =>
+        SeatProp(seat, CharacterRadius).Translated(new Vector3(0f, StoolHeight, 0f));
 
     public Transform3D DrawPile(int index) =>
         new(FaceDownBasis, new Vector3(-0.22f, TableTop + CardY + index * CardView.Thickness, 0f));

@@ -487,19 +487,26 @@ public partial class GameDirector : Node3D
     {
         for (int seat = 0; seat < players; seat++)
         {
-            var chair = Placeholder.Spawn(AssetManifest.Chair, seat == LocalSeat ? "your seat" : $"seat {seat}");
-            AddChild(chair);
-            chair.GlobalTransform = _layout.SeatProp(seat, _layout.ChairRadius);
-            _seatProps.Add(chair);
-
             if (seat == LocalSeat)
+            {
+                var chair = Placeholder.Spawn(AssetManifest.Chair, "your seat");
+                AddChild(chair);
+                chair.GlobalTransform = _layout.SeatProp(seat, _layout.ChairRadius);
+                _seatProps.Add(chair);
                 continue;
+            }
+
+            // Chipmunks are small: they stand on a stool so their faces are at about your eye height.
+            var stool = Placeholder.Spawn(AssetManifest.Stool, $"seat {seat}");
+            AddChild(stool);
+            stool.GlobalTransform = _layout.SeatProp(seat, _layout.CharacterRadius);
+            _seatProps.Add(stool);
 
             var opponent = Placeholder.Spawn(AssetManifest.OpponentFor(seat), $"seat {seat}");
             AddChild(opponent);
             ToonStyle.Apply(opponent);
             ChipmunkFace.Set(opponent, ChipmunkFace.Happy, ChipmunkFace.EyesOpen);
-            opponent.GlobalTransform = _layout.SeatProp(seat, _layout.CharacterRadius);
+            opponent.GlobalTransform = _layout.CharacterSpot(seat);
             _seatProps.Add(opponent);
             _opponents[seat] = opponent;
         }
@@ -550,7 +557,7 @@ public partial class GameDirector : Node3D
     private Vector3 HeadPosition(int seat) =>
         seat == LocalSeat
             ? _layout.CameraPosition
-            : _layout.SeatProp(seat, _layout.CharacterRadius) * TableLayout.ChipmunkFaceSpot;
+            : _layout.CharacterSpot(seat) * TableLayout.ChipmunkFaceSpot;
 
     /// <summary>
     /// Swings onto the loser, a beat of silence, then bang: flash, shake and cartoon gore.
@@ -595,7 +602,9 @@ public partial class GameDirector : Node3D
     private void TipOver(Node3D opponent)
     {
         // Front faces +Z (the table); rotating about local X by a negative angle tips the top away from it.
-        var fallen = opponent.Transform * new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(-80f)), Vector3.Zero);
+        // It also drops off the stool towards the floor.
+        var fallen = (opponent.Transform * new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(-80f)), Vector3.Zero))
+            .Translated(new Vector3(0f, -TableLayout.StoolHeight * 0.7f, 0f));
         var tween = opponent.CreateTween();
         tween.TweenProperty(opponent, "transform", fallen, 0.5)
             .SetTrans(Tween.TransitionType.Quad)
