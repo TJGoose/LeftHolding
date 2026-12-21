@@ -81,6 +81,7 @@ asks for them**. Rules:
 src/LeftHolding.Core/     Rules engine (pure C#)
   GameEngine.cs           Start / Validate / Apply / ViewFor; turn order, burns, finishing, turn limit
   RuleSet.cs              Tunables: deck per player count, DeckOptions, SameRankBurnLength, 2p Reverse, MaxTurns...
+  Match.cs                Rounds until one player is left: eliminates each round's loser, deals survivors
   GameState.cs, PlayerView.cs, Actions.cs, Events.cs, PlayRules.cs, Moves.cs, Deck.cs, Card.cs
   Bots/SimpleBot.cs, Simulation.cs   Baseline bot; headless bot-vs-bot games
 scripts/                  Godot (presentation)
@@ -91,7 +92,7 @@ scripts/                  Godot (presentation)
                           controls, FancyButton/MenuButton, AddCharacter (posed chipmunks). Colour text with
                           MenuStyle.Colour, not Modulate (Modulate darkens the ink).
   GameTable.cs            3D scene: tree bar, stump table, lights (lamp + lanterns), camera, HUD, director; Esc -> "Are you sure?"
-  GameDirector.cs         Engine <-> table glue: turn loop, bots, input, card layout, turret, ending
+  GameDirector.cs         Match <-> table glue: turn loop, bots, input, card layout, turret, shots, reshuffles
   TableLayout.cs          All positions; table radius scales with player count; camera poses
   CardView.cs             Card: rounded slab built in code, face/back art (assets/cards/), selected/playable rim
   Turret.cs               Ceiling turret: swivels to the current player (servo + clicks), fires at the end
@@ -120,9 +121,16 @@ the deck proposal and the Python balancing sim.
   can be played together. All copies of a value in a row burn the pile (adjustable: Off or 4..copies).
 - Hand refills to 3 while the draw pile lasts; then face-up cards; then face-down cards blind.
 - Deck per players: 52 (2–3), 66 (4), 76 (5), 80 (6); can be raised on the setup screen, never lowered.
+- A game is a **match** (`Match`): each round's loser is shot and eliminated, the cards are reshuffled
+  and the survivors play a new round, until one player is left (the winner). Seat numbers never change:
+  eliminated seats stay at the table (`PlayerState.IsEliminated`: dealt nothing, always out, never in
+  the finish order). Round 1 uses the setup screen's deck; later rounds the standard deck for the players
+  left. A chosen same-rank burn length longer than the round's deck allows becomes "all copies".
+  The table never resizes during a match.
 - The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks, that chipmunk
-  looks nervous) and at the end turns on the loser and fires (opponent: X-eyes, red splash, topples;
-  you: screen splatter).
+  looks nervous) and at each round's end turns on the loser and fires (opponent: X-eyes, red splash,
+  head snaps back then slumps onto the table edge for the rest of the match, blood decal on the table;
+  you: screen splatter, then you watch the bots play it out).
 
 ## UI / Godot conventions
 

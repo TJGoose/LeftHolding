@@ -60,7 +60,9 @@ tunable through `RuleSet` (deck size per player count, burn behaviour, 2-player 
   deck, 5 with 66, 6 with 76/80); adjustable on the setup screen (Off, or 4 up to that).
 - Hands refill to 3 while the draw pile lasts. Then play your face-up cards, then flip face-down
   cards blind. A failed flip picks up the pile plus that card.
-- The last player holding cards loses. A sentry turret hangs over the table and swivels to aim at
-  whoever's turn it is; when the last player gets out it turns on the loser and shoots them.
+- The last player holding cards loses the round. A sentry turret hangs over the table and swivels to
+  aim at whoever's turn it is; when the last player gets out it turns on the loser and shoots them.
+- A match goes on round after round: the cards are reshuffled and the survivors play again (with the
+  standard deck for the players left) until one player is left standing. The dead stay at the table.
 - Deck scales with players: 52 cards for 2–3 players, 66 for 4, 76 for 5, 80 for 6. It can be
   raised (never lowered) on the setup screen.

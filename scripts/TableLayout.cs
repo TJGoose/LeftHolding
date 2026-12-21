@@ -110,6 +110,12 @@ public sealed class TableLayout
     /// </summary>
     public static readonly Vector3 ChipmunkFaceSpot = new(0f, 0.67f, 0.2f);
 
+    /// <summary>
+    /// How far a shot chipmunk slumps forward (degrees, tipping from its feet) so its head rests on the
+    /// table edge: its head centre ends up just over the edge at about 0.98 m, the table top is 0.75.
+    /// </summary>
+    public const float SlumpDegrees = 34f;
+
     /// <summary>A chipmunk standing on its stool at a seat, front (+Z) facing the table.</summary>
     public Transform3D CharacterSpot(int seat) =>
         SeatProp(seat, CharacterRadius).Translated(new Vector3(0f, StoolHeight, 0f));

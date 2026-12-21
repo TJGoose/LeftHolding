@@ -20,24 +20,41 @@ public sealed class GameEngine
     public RuleSet Rules => State.Rules;
 
     /// <summary>Shuffles, deals and returns an engine in the <see cref="Phase.ChoosingFaceUp"/> phase.</summary>
-    public static GameEngine Start(int playerCount, int seed, RuleSet? rules, out IReadOnlyList<GameEvent> events)
+    public static GameEngine Start(int playerCount, int seed, RuleSet? rules, out IReadOnlyList<GameEvent> events) =>
+        Start(playerCount, seed, rules, eliminated: null, out events);
+
+    /// <summary>
+    /// Starts a game at a table of <paramref name="playerCount"/> seats where the
+    /// <paramref name="eliminated"/> seats (shot in earlier rounds of a <see cref="Match"/>) sit out:
+    /// they're dealt nothing and never take a turn, and the deck is the one for the players left.
+    /// Seat numbers stay the same as at the start of the match.
+    /// </summary>
+    public static GameEngine Start(int playerCount, int seed, RuleSet? rules, IReadOnlyCollection<int>? eliminated,
+        out IReadOnlyList<GameEvent> events)
     {
         rules ??= RuleSet.Default;
         if (playerCount < RuleSet.MinPlayers || playerCount > RuleSet.MaxPlayers)
             throw new ArgumentOutOfRangeException(nameof(playerCount), playerCount, "2-6 players supported.");
 
-        var spec = rules.DeckFor(playerCount);
+        var gone = (eliminated ?? Array.Empty<int>()).Distinct().OrderBy(s => s).ToArray();
+        if (gone.Any(s => s < 0 || s >= playerCount))
+            throw new ArgumentOutOfRangeException(nameof(eliminated), "Eliminated seats must be at the table.");
+        int dealtIn = playerCount - gone.Length;
+        if (dealtIn < RuleSet.MinPlayers)
+            throw new ArgumentException("At least two players must be left to play a round.", nameof(eliminated));
+
+        var spec = rules.DeckFor(dealtIn);
         int perPlayer = rules.FaceDownCount + rules.FaceUpCount + rules.HandSize;
-        if (spec.Size < perPlayer * playerCount)
-            throw new InvalidOperationException($"A {spec.Size}-card deck is too small for {playerCount} players.");
+        if (spec.Size < perPlayer * dealtIn)
+            throw new InvalidOperationException($"A {spec.Size}-card deck is too small for {dealtIn} players.");
 
         var rng = new Random(seed);
-        var state = new GameState(rules, playerCount, seed);
+        var state = new GameState(rules, playerCount, seed, gone);
         var deck = Deck.Build(spec);
         Deck.Shuffle(deck, rng);
 
-        var ev = new List<GameEvent> { new GameStarted(playerCount, spec.Size) };
-        foreach (var player in state.PlayersList)
+        var ev = new List<GameEvent> { new GameStarted(playerCount, spec.Size, gone.Length > 0 ? gone : null) };
+        foreach (var player in state.PlayersList.Where(p => !p.IsEliminated))
         {
             for (int i = 0; i < rules.FaceDownCount; i++)
                 player.FaceDownList.Add(Pop(deck));
@@ -61,6 +78,8 @@ public sealed class GameEngine
             return "No such seat.";
 
         var player = State.PlayersList[action.Seat];
+        if (player.IsEliminated)
+            return "You're out of this match.";
 
         if (action is ChooseFaceUp choose)
         {
@@ -212,7 +231,8 @@ public sealed class GameEngine
     {
         var me = State.PlayersList[seat];
         var seats = State.PlayersList
-            .Select(p => new SeatView(p.Seat, p.HandList.Count, p.FaceUpList.ToArray(), p.FaceDownList.Count, p.IsOut, p.HasChosenFaceUp))
+            .Select(p => new SeatView(p.Seat, p.HandList.Count, p.FaceUpList.ToArray(), p.FaceDownList.Count, p.IsOut,
+                p.HasChosenFaceUp, p.IsEliminated))
             .ToArray();
 
         return new PlayerView(
@@ -327,7 +347,10 @@ public sealed class GameEngine
     private void StartPlay(List<GameEvent> ev)
     {
         State.Phase = Phase.Playing;
-        int first = _rng.Next(State.PlayersList.Count);
+        // Random first player among those dealt in (with nobody eliminated this is the same draw as
+        // picking from every seat, so existing seeds play out unchanged).
+        var dealtIn = State.PlayersList.Where(p => !p.IsEliminated).ToList();
+        int first = dealtIn[_rng.Next(dealtIn.Count)].Seat;
         ev.Add(new PlayStarted(first));
         BeginTurn(first, ev);
     }

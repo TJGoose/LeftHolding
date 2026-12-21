@@ -85,7 +85,7 @@ Animations needed for the chipmunks later (names matter, code will call them):
 | `pick_up` | Takes the pile |
 | `burn_react` | Pile burned |
 | `win` | Gets out |
-| `lose` | Left holding the cards: shot by the turret. Placeholder: the model tips over backwards. |
+| `lose` | Left holding the cards: shot by the turret. Placeholder (whole model, tipping from the feet): snaps back from the hit, then slumps forward onto the table edge and stays there for the rest of the match (`GameDirector.SlumpDead`, `TableLayout.SlumpDegrees`). |
 
 Hand attachment: add a `BoneAttachment3D` (or a named bone) called `hand_r` so held cards can parent to it later.
 

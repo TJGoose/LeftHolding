@@ -12,6 +12,11 @@ namespace LeftHolding.Game;
 /// Glue between the rules engine and the 3D table. Owns the engine, asks bots or the local
 /// player for actions, applies them, logs the events and moves the cards.
 ///
+/// A game is a <see cref="Match"/>: rounds until one player is left. Each round's loser is shot, the
+/// cards are gathered and reshuffled, and the survivors are dealt a new round (the deck suits the
+/// players left). The table never resizes: the dead stay slumped at their seats. If you're shot, you
+/// watch the chipmunks play it out.
+///
 /// The turret: hangs over the table and swivels to aim at whoever's turn it is (that chipmunk looks
 /// nervous). When the last player gets out it swings onto the one left holding cards and shoots them.
 /// It's presentation only, derived from PlayStarted / TurnStarted / GameOver events.
@@ -35,7 +40,13 @@ public partial class GameDirector : Node3D
     private readonly Dictionary<int, Node3D> _opponents = new();
     private readonly HashSet<int> _selected = new();
 
+    private Match? _match;
+
+    /// <summary>The current round (from <see cref="_match"/>).</summary>
     private GameEngine? _engine;
+
+    /// <summary>Seats shot so far this match, and the round each was shot in.</summary>
+    private readonly Dictionary<int, int> _dead = new();
     private RuleSet _rules = RuleSet.Default;
     private IBot[] _bots = Array.Empty<IBot>();
     private TableLayout _layout = new(3);
@@ -63,8 +74,8 @@ public partial class GameDirector : Node3D
     /// <summary>Loser to shoot, set by GameOver and consumed by the turn loop.</summary>
     private int? _pendingShot;
 
-    /// <summary>Game-over buttons wait until the shot has played.</summary>
-    private bool _shotDone;
+    /// <summary>Game-over buttons wait until the match is over and the last shot has played.</summary>
+    private bool _matchDone;
 
 
     /// <summary>Set by <see cref="Main"/> before this node enters the tree.</summary>
@@ -83,11 +94,15 @@ public partial class GameDirector : Node3D
 
     public static int NewSeed() => (int)(Time.GetTicksUsec() % (ulong)int.MaxValue);
 
-    /// <param name="rules">Rules for this game, including the deck chosen on the setup screen. Reused by Play again.</param>
+    /// <summary>Starts a new match (rounds until one player is left).</summary>
+    /// <param name="rules">Rules for the match, including the deck chosen on the setup screen (used for the
+    /// first round; later rounds use the standard deck for the players left). Reused by Play again.</param>
     public void NewGame(int players, int seed, RuleSet rules)
     {
         _rules = rules;
         _generation++;
+        _match = new Match(players, seed, rules);
+        _dead.Clear();
         foreach (var card in _cards.Values)
             card.QueueFree();
         _cards.Clear();
@@ -101,22 +116,16 @@ public partial class GameDirector : Node3D
         _focusedCard = null;
         Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
         _pendingShot = null;
-        _shotDone = false;
+        _matchDone = false;
         Hud.ClearSplatter();
 
+        // The table is laid out for everyone who started, and stays that way all match.
         _layout = new TableLayout(players);
         Camera.SitAt(_layout.CameraPosition, _layout.CameraRestPitch, _layout.OverheadCamera);
-        _engine = GameEngine.Start(players, seed, rules, out var events);
         _bots = Enumerable.Range(0, players).Select(i => (IBot)new SimpleBot(unchecked(seed + i))).ToArray();
 
         SpawnSeats(players);
         SpawnPileZone();
-        foreach (var card in _engine.State.AllCards())
-        {
-            var view = CardView.Create(card);
-            AddChild(view);
-            _cards[card.Id] = view;
-        }
 
         _turret?.QueueFree();
         _turret = new Turret { Position = TableLayout.TurretMount };
@@ -128,9 +137,78 @@ public partial class GameDirector : Node3D
         Hud.ClearPowerPopups();
         Hud.ClearError();
         Hud.Log($"Seed {seed}");
-        LogEvents(events);
-        Relayout(0);
+        StartRound();
         _ = RunLoop(_generation);
+    }
+
+    /// <summary>
+    /// Deals the next round of the match to the players still in. From round 2 the new cards start
+    /// stacked on the draw pile and fly out to the players (the deal).
+    /// </summary>
+    private void StartRound()
+    {
+        foreach (var card in _cards.Values)
+            card.QueueFree();
+        _cards.Clear();
+        _selected.Clear();
+        _focusedCard = null;
+        _targetSeat = null;
+        _pendingShot = null;
+        _waitingForLocal = false;
+
+        _engine = _match!.StartNextRound(out var events);
+        bool firstRound = _match.Round == 1;
+        int i = 0;
+        foreach (var card in _engine.State.AllCards())
+        {
+            var view = CardView.Create(card);
+            AddChild(view);
+            _cards[card.Id] = view;
+            if (!firstRound)
+                view.GlobalTransform = _layout.DrawPile(i++);
+        }
+
+        // Survivors cheer up for the new round; the dead stay dead.
+        foreach (var (seat, chipmunk) in _opponents)
+        {
+            if (!_dead.ContainsKey(seat))
+                ChipmunkFace.Set(chipmunk, ChipmunkFace.Happy);
+        }
+
+        LogEvents(events);
+        Relayout(firstRound ? 0 : 0.6 * GameSettings.SpeedFactor);
+        UpdateHud();
+    }
+
+    /// <summary>
+    /// Between rounds: the turret looks down, a "Round N" notice, and every card on the table is swept
+    /// back into one face-down stack on the draw pile (the reshuffle) before the next deal.
+    /// </summary>
+    private async Task BetweenRounds(int generation)
+    {
+        int next = _match!.Round + 1;
+        int left = _match.Alive.Count;
+        Hud.ShowPowerPopup($"ROUND {next}", $"{left} players left. Reshuffling...");
+        _turret?.AimAt(new Vector3(0f, TableLayout.TableTop, 0.001f), 0.65 * GameSettings.SpeedFactor);
+
+        await Wait(0.8 * GameSettings.SpeedFactor);
+        if (generation != _generation)
+            return;
+
+        int i = 0;
+        foreach (var view in _cards.Values)
+        {
+            view.SetFocused(false);
+            view.SetState(revealed: false, selected: false, playable: false);
+            view.MoveTo(_layout.DrawPile(i++), 0.5 * GameSettings.SpeedFactor);
+        }
+
+        await Wait(Math.Max(1.0 * GameSettings.SpeedFactor, Hud.PowerPopupSecondsUntilRead));
+        if (generation != _generation)
+            return;
+
+        StartRound();
+        await Wait(0.6 * GameSettings.SpeedFactor);
     }
 
     // ---- turn loop ---------------------------------------------------------------------------
@@ -153,7 +231,19 @@ public partial class GameDirector : Node3D
                         return;
                 }
 
-                _shotDone = true;
+                if (_match!.RoundFinished)
+                    LogEvents(_match.EndRound());
+
+                if (!_match.IsOver)
+                {
+                    // Reshuffle and deal the survivors a new round, then carry on.
+                    await BetweenRounds(generation);
+                    if (generation != _generation)
+                        return;
+                    continue;
+                }
+
+                _matchDone = true;
                 UpdateHud();
                 return;
             }
@@ -546,7 +636,8 @@ public partial class GameDirector : Node3D
         if (_turret is null || _targetSeat == seat)
             return;
 
-        if (_targetSeat is { } previous && _opponents.TryGetValue(previous, out var relieved))
+        if (_targetSeat is { } previous && !_dead.ContainsKey(previous) &&
+            _opponents.TryGetValue(previous, out var relieved))
             ChipmunkFace.Set(relieved, ChipmunkFace.Happy);
         if (_opponents.TryGetValue(seat, out var targeted))
             ChipmunkFace.Set(targeted, ChipmunkFace.Nervous);
@@ -563,7 +654,8 @@ public partial class GameDirector : Node3D
 
     /// <summary>
     /// Swings onto the loser, a beat of silence, then bang: flash, shake and cartoon gore.
-    /// An opponent gets X-eyes, a red splash and topples over; if it's you, the screen is splattered.
+    /// An opponent gets X-eyes and a red splash, snaps back from the hit and slumps forward onto the
+    /// table edge, where it stays for the rest of the match; if it's you, the screen is splattered.
     /// </summary>
     private async Task PlayShot(int generation, int loser)
     {
@@ -581,10 +673,11 @@ public partial class GameDirector : Node3D
 
         foreach (var (seat, chipmunk) in _opponents)
         {
-            if (seat != loser)
+            if (seat != loser && !_dead.ContainsKey(seat))
                 ChipmunkFace.Set(chipmunk, ChipmunkFace.Shocked);
         }
 
+        _dead[loser] = _match?.Round ?? 1;
         if (loser == LocalSeat)
         {
             Hud.Splatter();
@@ -594,23 +687,61 @@ public partial class GameDirector : Node3D
             ChipmunkFace.Set(opponent, ChipmunkFace.Dead, ChipmunkFace.EyesDead);
             var head = HeadPosition(loser);
             Gore.Splash(this, head, head - _turret.PivotPosition + Vector3.Up * 0.3f);
-            TipOver(opponent);
+            SlumpDead(opponent, loser);
         }
 
-        await Wait(loser == LocalSeat ? 2.4 : 1.4);
+        await Wait(loser == LocalSeat ? 2.4 : 1.8);
     }
 
-    /// <summary>Placeholder reaction: the opponent falls backwards (a proper "lose" animation later).</summary>
-    private void TipOver(Node3D opponent)
+    /// <summary>
+    /// The hit: the head snaps back (the whole chipmunk tips back from its feet), hangs there a moment,
+    /// then it slumps forward with its head on the table edge, gives a little bounce, and stays put.
+    /// A blood splat spreads on the table under its head.
+    /// </summary>
+    private void SlumpDead(Node3D chipmunk, int seat)
     {
-        // Front faces +Z (the table); rotating about local X by a negative angle tips the top away from it.
-        // It also drops off the stool towards the floor.
-        var fallen = (opponent.Transform * new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(-80f)), Vector3.Zero))
-            .Translated(new Vector3(0f, -TableLayout.StoolHeight * 0.7f, 0f));
-        var tween = opponent.CreateTween();
-        tween.TweenProperty(opponent, "transform", fallen, 0.5)
-            .SetTrans(Tween.TransitionType.Quad)
-            .SetEase(Tween.EaseType.In);
+        var rest = _layout.CharacterSpot(seat);
+        Transform3D Tilted(float degrees) =>
+            rest * new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(degrees)), Vector3.Zero);
+
+        // Positive tips the head forward (toward the table, +Z), negative back.
+        var tween = chipmunk.CreateTween();
+        tween.TweenProperty(chipmunk, "global_transform", Tilted(-24f), 0.07)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.TweenInterval(0.25);
+        tween.TweenProperty(chipmunk, "global_transform", Tilted(TableLayout.SlumpDegrees), 0.55)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tween.TweenProperty(chipmunk, "global_transform", Tilted(TableLayout.SlumpDegrees - 5f), 0.09)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.TweenProperty(chipmunk, "global_transform", Tilted(TableLayout.SlumpDegrees), 0.12)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tween.TweenCallback(Callable.From(() => AddBloodPool(seat)));
+    }
+
+    /// <summary>A red splat (Decal) on the table under a slumped chipmunk's head; stays all match.</summary>
+    private void AddBloodPool(int seat)
+    {
+        if (!ResourceLoader.Exists(AssetManifest.SplatterTexture))
+            return;
+
+        // Under the head, nudged onto the table top.
+        var slumped = _layout.CharacterSpot(seat) *
+                      new Transform3D(new Basis(Vector3.Right, Mathf.DegToRad(TableLayout.SlumpDegrees)), Vector3.Zero);
+        var head = slumped * TableLayout.ChipmunkFaceSpot;
+        var inward = new Vector3(-head.X, 0f, -head.Z).Normalized();
+        var spot = new Vector3(head.X, TableLayout.TableTop, head.Z) + inward * 0.08f;
+
+        var decal = new Decal
+        {
+            Size = new Vector3(0.55f, 0.3f, 0.4f),
+            TextureAlbedo = GD.Load<Texture2D>(AssetManifest.SplatterTexture),
+            Modulate = new Color(1f, 1f, 1f, 0f),
+        };
+        AddChild(decal);
+        decal.GlobalPosition = spot;
+        decal.Rotation = new Vector3(0f, (float)GD.RandRange(0.0, Mathf.Tau), 0f);
+        _seatProps.Add(decal);
+        decal.CreateTween().TweenProperty(decal, "modulate:a", 1f, 0.5);
     }
 
     /// <summary>Moves every card to where the current state says it should be.</summary>
@@ -714,23 +845,35 @@ public partial class GameDirector : Node3D
         var state = _engine.State;
         var me = state.Players[LocalSeat];
 
+        bool matchOver = _matchDone && _match is { IsOver: true };
         string turn = state.Phase switch
         {
             Phase.ChoosingFaceUp => "Setup",
-            Phase.Finished => "Game over",
+            Phase.Finished => matchOver ? "Match over" : "Round over",
             _ => state.CurrentSeat == LocalSeat ? "YOUR TURN" : $"Player {state.CurrentSeat} is thinking...",
         };
         string beat = state.PileValue == 0 ? "anything" : state.PileValue.ToString();
-        Hud.SetStatus($"{turn}    Beat: {beat}    Draw pile: {state.DrawPile.Count}    Burned: {state.BurnPile.Count}    Direction: {(state.Direction > 0 ? "+1" : "-1")}");
+        string round = _match is null ? "" : $"Round {_match.Round} ({state.PlayersIn} in)    ";
+        Hud.SetStatus($"{round}{turn}    Beat: {beat}    Draw pile: {state.DrawPile.Count}    Burned: {state.BurnPile.Count}    Direction: {(state.Direction > 0 ? "+1" : "-1")}");
 
+        bool localDead = _dead.TryGetValue(LocalSeat, out int shotInRound);
+        int? winner = matchOver ? _match!.Winner : null;
         bool handDown = _handLowered && me.Hand.Count > 0 && state.Phase != Phase.Finished;
-        string hint = handDown ? "Your hand is face down. Press Space (or click your cards) to pick it up." : state.Phase switch
+        string hint = matchOver
+            ? winner == LocalSeat
+                ? "You're the last one standing - you win the match! Play again, or head back to the main menu."
+                : localDead
+                    ? $"Player {winner} wins the match. You were shot in round {shotInRound}. Play again, or head back to the main menu."
+                    : $"Player {winner} wins the match. Play again, or head back to the main menu."
+            : localDead
+                ? "You were shot. Watching the chipmunks play it out... (Esc to quit)"
+            : handDown ? "Your hand is face down. Press Space (or click your cards) to pick it up." : state.Phase switch
         {
             Phase.ChoosingFaceUp when !me.HasChosenFaceUp =>
                 $"Choose {_engine.Rules.FaceUpCount} cards from your hand to place face-up, then Confirm.",
             Phase.Finished => state.Loser == LocalSeat
-                ? "You were left holding the cards. Play again, or head back to the main menu."
-                : "You got out! Play again, or head back to the main menu.",
+                ? "You were left holding the cards..."
+                : "You got out this round!",
             Phase.Playing when _waitingForLocal && me.ActiveSource == CardSource.FaceDown =>
                 "Click one of your face-down cards to flip it.",
             Phase.Playing when _waitingForLocal && _engine.Validate(new PickUpPile(LocalSeat)) is null &&
@@ -749,7 +892,7 @@ public partial class GameDirector : Node3D
                   _engine.Validate(new PlayCards(LocalSeat, _selected.ToArray())) is null,
             pickUp: playing && _engine.Validate(new PickUpPile(LocalSeat)) is null,
             showPlay: state.Phase == Phase.Playing && !me.IsOut,
-            showGameOver: state.Phase == Phase.Finished && _shotDone,
+            showGameOver: state.Phase == Phase.Finished && _matchDone,
             confirm: choosing && _selected.Count == _engine.Rules.FaceUpCount,
             showConfirm: state.Phase == Phase.ChoosingFaceUp && !me.HasChosenFaceUp);
     }
