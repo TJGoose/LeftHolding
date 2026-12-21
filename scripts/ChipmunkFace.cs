@@ -11,7 +11,9 @@ namespace LeftHolding.Game;
 /// </summary>
 public static class ChipmunkFace
 {
+    /// <summary>Big open grin: relief, just after the turret moves off you.</summary>
     public const string Happy = "happy";
+    /// <summary>The default face.</summary>
     public const string Smile = "smile";
     public const string Nervous = "nervous";
     public const string Shocked = "shocked";

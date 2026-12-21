@@ -23,7 +23,15 @@ public sealed class PlayerState
     public IReadOnlyList<Card> FaceDown => FaceDownList;
 
     public bool HasChosenFaceUp { get; internal set; }
+
+    /// <summary>Not playing (any more) this round: got rid of all their cards, or eliminated.</summary>
     public bool IsOut { get; internal set; }
+
+    /// <summary>
+    /// Shot in an earlier round of the match: dealt nothing this round and never takes a turn.
+    /// Always also <see cref="IsOut"/>, but never in the finish order.
+    /// </summary>
+    public bool IsEliminated { get; internal set; }
 
     public int CardsLeft => HandList.Count + FaceUpList.Count + FaceDownList.Count;
 
@@ -49,14 +57,25 @@ public sealed class PlayerState
 /// </summary>
 public sealed class GameState
 {
-    internal GameState(RuleSet rules, int playerCount, int seed)
+    /// <param name="eliminated">Seats shot in earlier rounds of a match (see <see cref="Match"/>).</param>
+    internal GameState(RuleSet rules, int playerCount, int seed, IReadOnlyCollection<int>? eliminated = null)
     {
         Rules = rules;
         Seed = seed;
-        Deck = rules.DeckFor(playerCount);
-        SameRankBurnLength = rules.EffectiveSameRankBurnLength(Deck);
         for (int seat = 0; seat < playerCount; seat++)
-            PlayersList.Add(new PlayerState(seat));
+        {
+            bool gone = eliminated?.Contains(seat) == true;
+            PlayersList.Add(new PlayerState(seat)
+            {
+                IsEliminated = gone,
+                IsOut = gone,
+                HasChosenFaceUp = gone,
+            });
+        }
+
+        // The deck suits the players actually dealt in.
+        Deck = rules.DeckFor(PlayersList.Count(p => !p.IsEliminated));
+        SameRankBurnLength = rules.EffectiveSameRankBurnLength(Deck);
     }
 
     public RuleSet Rules { get; }
@@ -75,6 +94,9 @@ public sealed class GameState
     internal List<int> FinishOrderList { get; } = new();
 
     public IReadOnlyList<PlayerState> Players => PlayersList;
+
+    /// <summary>Seats dealt in this round (not eliminated in an earlier round of the match).</summary>
+    public int PlayersIn => PlayersList.Count(p => !p.IsEliminated);
 
     /// <summary>Top of the draw pile is the last element.</summary>
     public IReadOnlyList<Card> DrawPile => DrawPileList;

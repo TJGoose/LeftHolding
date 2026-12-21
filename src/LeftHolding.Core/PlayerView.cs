@@ -7,7 +7,8 @@ public sealed record SeatView(
     IReadOnlyList<Card> FaceUp,
     int FaceDownCount,
     bool IsOut,
-    bool HasChosenFaceUp);
+    bool HasChosenFaceUp,
+    bool IsEliminated = false);
 
 /// <summary>
 /// Everything one seat is allowed to know. Bots, the local UI and (later) remote clients

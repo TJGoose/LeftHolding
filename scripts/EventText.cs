@@ -87,7 +87,8 @@ public static class EventText
 
         return e switch
         {
-            GameStarted g => $"New deal: {g.PlayerCount} players, {g.DeckSize}-card deck.",
+            GameStarted g => $"New deal: {g.PlayersIn} players, {g.DeckSize}-card deck.",
+            RoundStarted r => $"--- Round {r.Round} ---",
             FaceUpChosen f => $"{Who(f.Seat)} placed {Cards(f.Cards)} face-up.",
             PlayStarted p => $"{Who(p.FirstSeat)} {(p.FirstSeat == localSeat ? "go" : "goes")} first.",
             CardsPlayed c => $"{Who(c.Seat)} played {Cards(c.Cards)}{(c.From == CardSource.FaceDown ? " (blind)" : "")}.",
@@ -98,9 +99,11 @@ public static class EventText
             DirectionReversed => "Direction reversed.",
             ExtraTurn x => $"{Who(x.Seat)} {(x.Seat == localSeat ? "go" : "goes")} again.",
             CardsDrawn { Cards: { } drawn } => $"You drew {Cards(drawn)}.",
-            PlayerFinished f => $"{Who(f.Seat)} {(f.Seat == localSeat ? "are" : "is")} out - place {f.Place}.",
+            PlayerFinished f => $"{Who(f.Seat)} {(f.Seat == localSeat ? "are" : "is")} safe this round (place {f.Place}).",
             GameOver g => $"{Who(g.Loser)} {(g.Loser == localSeat ? "are" : "is")} left holding the cards!" +
                           (g.Stalled ? " (turn limit reached)" : ""),
+            PlayerEliminated p => $"{Who(p.Seat)} {(p.Seat == localSeat ? "were" : "was")} shot! {p.PlayersLeft} left.",
+            MatchOver m => m.Winner == localSeat ? "You win the match!" : $"Player {m.Winner} wins the match!",
             _ => null,
         };
     }

@@ -41,8 +41,17 @@ public sealed record RuleSet
     /// <summary>Lowest run length offered (shorter runs burn too often).</summary>
     public const int MinSameRankBurnLength = 4;
 
-    /// <summary>The run length actually used with a given deck.</summary>
-    public int EffectiveSameRankBurnLength(DeckSpec deck) => SameRankBurnLength ?? deck.CopiesPerRank;
+    /// <summary>
+    /// The run length actually used with a given deck. A chosen length longer than the deck allows
+    /// (e.g. 6 chosen for an 80-card match, then a later round uses the 52-card deck) becomes
+    /// "all the copies".
+    /// </summary>
+    public int EffectiveSameRankBurnLength(DeckSpec deck) => SameRankBurnLength switch
+    {
+        null => deck.CopiesPerRank,
+        0 => 0,
+        { } length => Math.Min(length, deck.CopiesPerRank),
+    };
 
     /// <summary>
     /// Allowed values for <see cref="SameRankBurnLength"/> with a deck: 0 (off), then 4 up to the
