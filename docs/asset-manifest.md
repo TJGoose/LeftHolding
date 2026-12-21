@@ -71,7 +71,7 @@ feet, front +Z toward the table, ~1.0 m tall with a hat (the model has scale 0.9
 ~0.53 m wide, face ~0.67 m above the feet (so ~1.12 m above the floor on the stool), ~7.6k tris each. Static
 for now (no skeleton yet). In game `ToonStyle.cs` makes their materials cel-shaded and turns the
 material named `Outline` (an inverted hull) into a flat dark outline, so keep those material names.
-Faces: happy normally, nervous while the turret is on them, shocked when someone is shot, dead mouth +
+Faces: smile by default, nervous while the turret is on them, a big grin (happy) just after it moves off them, shocked when someone is shot, dead mouth +
 X-eyes when they are shot.
 
 Animations needed for the chipmunks later (names matter, code will call them):
