@@ -66,9 +66,16 @@ emissive and keep their glow. Previews: `docs/previews/tree_bar_seat.png`, `tree
 | CHAR-CHIPMUNK-PEBBLE | `assets/characters/chipmunk_pebble.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 5. Striped beanie. | 🟨 |
 | TEX-FACES | `assets/characters/textures/muzzle_{happy,smile,nervous,shocked,dead}.png`, `eye_{open,dead}.png`, `cheek_blush.png` | n/a | **Made by:** Claude (`tools/textures/mouths.py`, `eyes.py`, `blush.py`, baked by `export_assets.py`). Expressions are texture swaps (`ChipmunkFace.cs`) on the materials named `muzzle_*` and `eye_*`. | 🟨 |
 
+Detail (Dec 2026): fur markings are painted textures on the head and body (`tools/textures/fur.py`,
+embedded per variant: crown stripe, the classic dark eye stripe with a cream stripe above it, tapered
+back stripes), plus cheek tufts, a chest fluff (not with the neckerchief), a hair curl (not with hats),
+deeper tilted ears, a nose shine, haunches, cream toes, and one bushy swept tail with a fluffy zig-zag
+edge and a dark tip. ~20k tris each including the outline shell (Cocoa ~27k with the glasses).
+Previews: `docs/previews/chipmunk_detail_before_after.png`, `cast_detailed.png`.
+
 Chipmunks: standing on a 0.45 m stool (PROP-STOOL), 0.4 m beyond the table edge, origin between the
 feet, front +Z toward the table, ~1.0 m tall with a hat (the model has scale 0.9 on its root node), head
-~0.53 m wide, face ~0.67 m above the feet (so ~1.12 m above the floor on the stool), ~7.6k tris each. Static
+~0.53 m wide, face ~0.67 m above the feet (so ~1.12 m above the floor on the stool). Static
 for now (no skeleton yet). In game `ToonStyle.cs` makes their materials cel-shaded and turns the
 material named `Outline` (an inverted hull) into a flat dark outline, so keep those material names.
 Faces: smile by default, nervous while the turret is on them, a big grin (happy) just after it moves off them, shocked when someone is shot, dead mouth +

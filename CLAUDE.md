@@ -106,7 +106,8 @@ docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original d
 tools/blender/            Blender Python: chipmunk.py (+ arm poses), turret.py, environment.py (tree bar, stump
                           table, mushroom stool), common.py, export_assets.py [characters|turret|environment],
                           render_previews.py, render_menu.py (menu logo + posed cast -> assets/ui/menu/)
-tools/textures/, tools/audio/   Face decals, splatter, card art (cards.py), wood (wood.py), turret sounds (numpy)
+tools/textures/, tools/audio/   Face decals, fur markings (fur.py), splatter, card art (cards.py), wood (wood.py),
+                          turret sounds (numpy)
 assets/                   Exported .glb/.png/.wav (plain git); regenerate with tools/blender/export_assets.py
 ```
 

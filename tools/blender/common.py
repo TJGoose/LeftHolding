@@ -539,3 +539,31 @@ def cylindrical_uvs(obj, repeats_around=4, height_scale=1.0, axis="z", centre=(0
             if top - u > repeats_around / 2:   # wrapped round the seam
                 u += repeats_around
             uv.data[li].uv = (u, v)
+
+
+def spherical_uvs(obj):
+    """Equirectangular UVs for a `sphere()` (call before scaling is applied): u = 0.5 at the front
+    (-Y) with the seam at the back, v = 0..1 bottom to top. Matches tools/textures/fur.py."""
+    mesh = obj.data
+    uv = _uv_layer(mesh)
+    for poly in mesh.polygons:
+        coords = []
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co.normalized()
+            u = 0.5 + math.atan2(co.x, -co.y) / math.tau
+            v = 0.5 + math.asin(max(-1.0, min(1.0, co.z))) / math.pi
+            coords.append([li, u, v, co])
+        # Faces straddling the seam at the back: keep their u on one side.
+        us = [c[1] for c in coords]
+        if max(us) - min(us) > 0.5:
+            for c in coords:
+                if c[1] < 0.5:
+                    c[1] += 1.0
+        # Pole vertices: use the face's average u, so the triangles there don't smear.
+        for c in coords:
+            if abs(c[3].z) > 0.9999:
+                others = [d[1] for d in coords if abs(d[3].z) <= 0.9999]
+                if others:
+                    c[1] = sum(others) / len(others)
+        for li, u, v, _ in coords:
+            uv.data[li].uv = (u, v)

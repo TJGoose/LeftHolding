@@ -4,12 +4,20 @@ Built from rounded primitives, cel-shaded with bold outlines. Blender axes: Z up
 Roughly 1.0 m tall standing (scaled to the seat slot on export).
 """
 import math
+import subprocess
+import sys
 from pathlib import Path
 
+import bmesh
+import bpy
 from mathutils import Vector
 
+import common
 from common import (add_outline, cylinder, decal_material, front_project_uvs, join, limb, sphere,
-                    toon_material, torus)
+                    spherical_uvs, textured_material, toon_material, torus)
+
+FUR_DIR = Path("/tmp/lh_fur")
+HATS = ("acorn_cap", "beanie")
 
 # Mouth expression textures (tools/textures/mouths.py). Swapping the muzzle's texture changes the face.
 EXPRESSIONS = ("happy", "smile", "nervous", "shocked", "dead")
@@ -37,6 +45,15 @@ ARM_POSES = {
 }
 
 
+def fur_textures(variant, fur_dir=FUR_DIR):
+    """Head and body fur-marking textures (tools/textures/fur.py), generated if missing."""
+    head, body = Path(fur_dir) / f"head_{variant}.png", Path(fur_dir) / f"body_{variant}.png"
+    if not (head.exists() and body.exists()):
+        script = Path(__file__).resolve().parent.parent / "textures" / "fur.py"
+        subprocess.run([sys.executable, str(script), str(fur_dir)], check=True, capture_output=True)
+    return head, body
+
+
 def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mouths", eye_style="open",
                    arms=("down", "down"), held=None):
     """`mouth_dir` holds both the mouth (tools/textures/mouths.py) and eye (tools/textures/eyes.py) textures.
@@ -53,50 +70,63 @@ def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mo
     cheek_mat = decal_material("cheek_blush", CREAM, Path(mouth_dir) / "blush.png")
     inner_ear = toon_material("inner_ear", "f2a7a0")
 
-    def body_paint(c):
-        # Back stripes (back is +Y): dark centre, cream, dark. Cream belly at the front.
-        if c.y > 0.2:
-            ax = abs(c.x)
-            if ax < 0.12:
-                return stripe
-            if ax < 0.24:
-                return cream
-            if ax < 0.36:
-                return stripe
-        return None
+    head_tex, body_tex = fur_textures(variant)
+    head_fur = textured_material(f"{variant}_head_fur", head_tex, glow=0.6)
+    body_fur = textured_material(f"{variant}_body_fur", body_tex, glow=0.6)
+    shine = toon_material("shine", "ffffff", glow=1.0)
 
-    def head_paint(c):
-        # One dark stripe from between the eyes over the top of the head and down the back.
-        if c.z > 0.15 and c.y > -0.8 and abs(c.x) < 0.09:
-            return stripe
-        return None
+    body = sphere("Body", 0.22, (0, 0, 0.33), (1.0, 0.92, 1.12), body_fur, segments=64, rings=32)
+    spherical_uvs(body)
+    pear(body)
+    head = sphere("Head", 0.27, (0, -0.02, 0.74), (1.08, 0.98, 0.95), head_fur, segments=96, rings=48)
+    spherical_uvs(head)
 
     parts = [
-        sphere("Body", 0.22, (0, 0, 0.33), (1.0, 0.92, 1.12), fur, paint=body_paint, segments=64, rings=32),
+        body,
         # Belly patch as its own smooth shape (painted faces leave stair-steps).
         sphere("Belly", 0.16, (0, -0.145, 0.31), (0.85, 0.5, 1.0), cream),
-        sphere("Head", 0.27, (0, -0.02, 0.74), (1.08, 0.98, 0.95), fur, paint=head_paint, segments=96, rings=48),
+        head,
         muzzle(muzzle_mat),
         sphere("Nose", 0.035, (0, -0.315, 0.70), (1.3, 0.8, 0.9), nose),
+        sphere("NoseShine", 0.011, (-0.014, -0.338, 0.712), (1.3, 0.6, 0.8), shine, segments=12, rings=6),
     ]
+
+    # A fluffy cream tuft at the top of the chest (hidden by the neckerchief, so not with it).
+    if accessory != "neckerchief":
+        for x, drop in ((-0.04, 0.045), (0.0, 0.06), (0.04, 0.045)):
+            parts += limb(f"ChestTuft{x}", (x, -0.16, 0.53), (x * 1.3, -0.2, 0.53 - drop), 0.03, cream,
+                          radius_end=0.008)
+
+    # A little curl of hair on top of the hatless.
+    if accessory not in HATS:
+        for x, lean in ((-0.032, -0.03), (0.0, 0.0), (0.032, 0.03)):
+            parts += limb(f"HairTuft{x}", (x, -0.07, 0.955), (x + lean, -0.16, 1.015 - abs(lean) * 0.6), 0.028,
+                          fur, radius_end=0.008)
 
     for side in (-1, 1):
         parts += [
             cheek(f"Cheek{side}", side, cheek_mat),
             eye(f"Eye{side}", side, eye_mat),
-            sphere(f"Ear{side}", 0.07, (0.19 * side, 0.0, 0.97), (1.0, 0.45, 1.1), fur),
-            sphere(f"InnerEar{side}", 0.045, (0.19 * side, -0.025, 0.965), (1.0, 0.3, 1.0), inner_ear),
+            # Ears tilt out a little; the pink inner ear sits in a deeper bowl.
+            sphere(f"Ear{side}", 0.076, (0.19 * side, 0.0, 0.97), (1.0, 0.5, 1.1), fur,
+                   rotation=(0, math.radians(14 * side), 0)),
+            sphere(f"InnerEar{side}", 0.05, (0.192 * side, -0.03, 0.962), (0.95, 0.3, 1.0), inner_ear,
+                   rotation=(0, math.radians(14 * side), 0)),
+            # Fluffy cheek tufts at the jaw.
+            *limb(f"CheekTuftA{side}", (0.25 * side, -0.05, 0.63), (0.312 * side, -0.07, 0.585), 0.04, fur,
+                  radius_end=0.01),
+            *limb(f"CheekTuftB{side}", (0.26 * side, -0.03, 0.68), (0.322 * side, -0.035, 0.655), 0.036, fur,
+                  radius_end=0.009),
             *build_arm(side, fur, cream, arms[0] if side < 0 else arms[1]),
+            # Haunches: round thighs at the bottom of the body.
+            sphere(f"Haunch{side}", 0.105, (0.125 * side, -0.01, 0.18), (0.85, 1.1, 0.9), fur),
             sphere(f"Foot{side}", 0.08, (0.1 * side, -0.07, 0.07), (0.9, 1.4, 0.55), fur),
+            # Three little cream toes on the front of each foot.
+            *[sphere(f"Toe{side}{k}", 0.026, (0.1 * side + dx, -0.168, 0.048), (1.0, 1.0, 0.8), cream,
+                     segments=16, rings=8) for k, dx in enumerate((-0.033, 0.0, 0.033))],
         ]
 
-    # Bushy tail curling up behind.
-    parts += [
-        sphere("Tail1", 0.09, (0, 0.22, 0.28), (1, 1, 1), tail_fur),
-        sphere("Tail2", 0.115, (0, 0.30, 0.45), (1, 1, 1.05), tail_fur),
-        sphere("Tail3", 0.105, (0, 0.31, 0.63), (1, 1, 1.05), tail_fur),
-        sphere("TailTip", 0.08, (0, 0.27, 0.76), (1, 1, 1), stripe),
-    ]
+    parts.append(build_tail(tail_fur, stripe))
 
     parts += build_accessory(accessory)
     if held:
@@ -107,6 +137,82 @@ def build_chipmunk(variant="chestnut", expression="happy", mouth_dir="/tmp/lh_mo
     character = join(parts, f"Chipmunk_{variant}")
     add_outline(character, thickness=0.008)
     return character
+
+
+def pear(obj):
+    """Widens the lower half of a unit `sphere()` a little (call before scaling): a pear-shaped tummy."""
+    for v in obj.data.vertices:
+        if v.co.z < 0:
+            grow = 1 + 0.09 * (-v.co.z)
+            v.co.x *= grow
+            v.co.y *= grow
+
+
+def build_tail(fur, tip):
+    """One bushy tail curling up behind: a tube swept along a smooth curve, fat in the middle, with a
+    zig-zag cross-section (alternate rings turned half a step) so its edge reads as fluffy fur, and a
+    dark tip. The base is buried in the body."""
+    points = [Vector(p) for p in ((0, 0.12, 0.22), (0, 0.26, 0.25), (0, 0.35, 0.37), (0, 0.38, 0.54),
+                                  (0, 0.35, 0.69), (0, 0.28, 0.78), (0, 0.21, 0.78))]
+
+    def catmull(t):
+        n = len(points) - 1
+        i = min(int(t * n), n - 1)
+        f = t * n - i
+        p0, p1, p2, p3 = points[max(i - 1, 0)], points[i], points[i + 1], points[min(i + 2, n)]
+        return 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f
+                      + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f)
+
+    def radius(t):
+        return 0.04 + 0.055 * math.sin(math.pi * min(1.0, 0.12 + t * 0.8))
+
+    rings = common._detail(48, 18)
+    around = common._detail(24, 12) // 2 * 2
+    side = Vector((1, 0, 0))
+    bm = bmesh.new()
+    loops, centres = [], []
+    for r in range(rings + 1):
+        t = r / rings
+        c = catmull(t)
+        tangent = (catmull(min(1.0, t + 0.01)) - catmull(max(0.0, t - 0.01))).normalized()
+        normal = side.cross(tangent).normalized()
+        ring = []
+        for k in range(around):
+            a = math.tau * (k + 0.5 * (r % 2)) / around
+            rad = radius(t) * (1.0 + 0.17 * (k % 2))
+            ring.append(bm.verts.new(c + (side * math.cos(a) + normal * math.sin(a)) * rad))
+        loops.append(ring)
+        centres.append((c, tangent))
+
+    faces_tip = []
+    for r in range(rings):
+        for k in range(around):
+            f = bm.faces.new((loops[r][k], loops[r][(k + 1) % around], loops[r + 1][(k + 1) % around],
+                              loops[r + 1][k]))
+            if r >= rings * 0.8:
+                faces_tip.append(f)
+    # Caps: a rounded point at the tip, a flat fan at the (hidden) base.
+    end, end_dir = centres[-1]
+    tip_vert = bm.verts.new(end + end_dir * radius(1.0) * 0.9)
+    for k in range(around):
+        faces_tip.append(bm.faces.new((loops[-1][k], loops[-1][(k + 1) % around], tip_vert)))
+    base_vert = bm.verts.new(centres[0][0])
+    for k in range(around):
+        bm.faces.new((loops[0][(k + 1) % around], loops[0][k], base_vert))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+    mesh = bpy.data.meshes.new("Tail")
+    for f in faces_tip:
+        f.material_index = 1
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(fur)
+    mesh.materials.append(tip)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    obj = bpy.data.objects.new("Tail", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
 
 
 def eye(name, side, material):
