@@ -127,8 +127,8 @@ the deck proposal and the Python balancing sim.
   the finish order). Round 1 uses the setup screen's deck; later rounds the standard deck for the players
   left. A chosen same-rank burn length longer than the round's deck allows becomes "all copies".
   The table never resizes during a match.
-- The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks, that chipmunk
-  looks nervous) and at each round's end turns on the loser and fires (opponent: X-eyes, red splash,
+- The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks; faces: smile by
+  default, nervous while targeted, a big relieved grin for the one it just moved off) and at each round's end turns on the loser and fires (opponent: X-eyes, red splash,
   head snaps back then slumps onto the table edge for the rest of the match, blood decal on the table;
   you: screen splatter, then you watch the bots play it out).
 

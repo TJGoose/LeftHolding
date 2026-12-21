@@ -71,6 +71,9 @@ public partial class GameDirector : Node3D
     /// <summary>Seat the turret is aimed at.</summary>
     private int? _targetSeat;
 
+    /// <summary>The seat the turret just moved off: grinning with relief until it moves on again.</summary>
+    private int? _relievedSeat;
+
     /// <summary>Loser to shoot, set by GameOver and consumed by the turn loop.</summary>
     private int? _pendingShot;
 
@@ -113,6 +116,7 @@ public partial class GameDirector : Node3D
         _selected.Clear();
         _waitingForLocal = false;
         _targetSeat = null;
+        _relievedSeat = null;
         _focusedCard = null;
         Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
         _pendingShot = null;
@@ -153,6 +157,7 @@ public partial class GameDirector : Node3D
         _selected.Clear();
         _focusedCard = null;
         _targetSeat = null;
+        _relievedSeat = null;
         _pendingShot = null;
         _waitingForLocal = false;
 
@@ -172,7 +177,7 @@ public partial class GameDirector : Node3D
         foreach (var (seat, chipmunk) in _opponents)
         {
             if (!_dead.ContainsKey(seat))
-                ChipmunkFace.Set(chipmunk, ChipmunkFace.Happy);
+                ChipmunkFace.Set(chipmunk, ChipmunkFace.Smile);
         }
 
         LogEvents(events);
@@ -597,7 +602,7 @@ public partial class GameDirector : Node3D
             var opponent = Placeholder.Spawn(AssetManifest.OpponentFor(seat), $"seat {seat}");
             AddChild(opponent);
             ToonStyle.Apply(opponent);
-            ChipmunkFace.Set(opponent, ChipmunkFace.Happy, ChipmunkFace.EyesOpen);
+            ChipmunkFace.Set(opponent, ChipmunkFace.Smile, ChipmunkFace.EyesOpen);
             opponent.GlobalTransform = _layout.CharacterSpot(seat);
             _seatProps.Add(opponent);
             _opponents[seat] = opponent;
@@ -630,15 +635,27 @@ public partial class GameDirector : Node3D
         }
     }
 
-    /// <summary>Swivels the turret onto a seat; the chipmunk in its sights looks nervous.</summary>
+    /// <summary>
+    /// Swivels the turret onto a seat. Faces: everyone smiles by default; the chipmunk in its sights looks
+    /// nervous the whole time it's targeted; the one it just moved off breaks into a big relieved grin,
+    /// which settles back to a smile when the turret moves on again.
+    /// </summary>
     private void Target(int seat)
     {
         if (_turret is null || _targetSeat == seat)
             return;
 
+        if (_relievedSeat is { } calmer && calmer != seat && !_dead.ContainsKey(calmer) &&
+            _opponents.TryGetValue(calmer, out var settled))
+            ChipmunkFace.Set(settled, ChipmunkFace.Smile);
+        _relievedSeat = null;
+
         if (_targetSeat is { } previous && !_dead.ContainsKey(previous) &&
             _opponents.TryGetValue(previous, out var relieved))
+        {
             ChipmunkFace.Set(relieved, ChipmunkFace.Happy);
+            _relievedSeat = previous;
+        }
         if (_opponents.TryGetValue(seat, out var targeted))
             ChipmunkFace.Set(targeted, ChipmunkFace.Nervous);
 
