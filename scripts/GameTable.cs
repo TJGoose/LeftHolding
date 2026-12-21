@@ -29,31 +29,63 @@ public partial class GameTable : Node3D
         _environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.06f, 0.06f, 0.07f),
+            BackgroundColor = new Color(0.16f, 0.1f, 0.06f),
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.4f, 0.4f, 0.44f),
+            // Warm wood-glow ambient: inside the tree bar.
+            AmbientLightColor = new Color(0.62f, 0.48f, 0.36f),
             AmbientLightEnergy = 0.6f,
             AdjustmentEnabled = true, // for the Brightness setting
         };
         AddChild(new WorldEnvironment { Environment = _environment });
 
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-60f, 30f, 0f), LightEnergy = 0.35f });
-        // Overhead light, above the hanging turret (which casts no shadow, so the table stays lit).
+        // Soft fill from the windows' side (no shadows, so the walls don't block it).
+        AddChild(new DirectionalLight3D
+        {
+            RotationDegrees = new Vector3(-60f, 30f, 0f),
+            LightEnergy = 0.3f,
+            LightColor = new Color(0.85f, 0.92f, 1f),
+        });
+
+        // Main light over the table, just under the beam the turret hangs from (the turret casts no
+        // shadow, so the table stays lit; the beam is above the light, so it casts none either).
         _lamp = new OmniLight3D
         {
-            Position = new Vector3(0f, 2.6f, 0f),
+            Position = new Vector3(0f, 1.97f, 0f),
             OmniRange = 5f,
-            LightEnergy = 2.4f,
+            LightEnergy = 1.7f,
+            LightColor = new Color(1f, 0.92f, 0.8f),
             ShadowEnabled = true,
         };
         AddChild(_lamp);
 
-        AddChild(Placeholder.Spawn(AssetManifest.Room));
+        // The two lanterns hanging from the beam: warm, no shadows.
+        foreach (var position in AssetManifest.LanternLights)
+        {
+            AddChild(new OmniLight3D
+            {
+                Position = position,
+                OmniRange = 3f,
+                LightEnergy = 0.7f,
+                LightColor = new Color(1f, 0.78f, 0.45f),
+            });
+        }
+
+        // The tree bar. The beam and lanterns hang between the overhead camera and the table, so
+        // that view doesn't draw them.
+        var room = Placeholder.Spawn(AssetManifest.Room);
+        AddChild(room);
+        ToonStyle.Apply(room);
+        foreach (string name in AssetManifest.RoomOverheadHidden)
+        {
+            if (room.FindChild(name, true, false) is Node hanging)
+                SetRenderLayers(hanging, SeatedCamera.OverheadHiddenLayer);
+        }
+
         // Table size is set from the player count chosen on the setup screen, and stays for this game.
         float tableScale = TableLayout.RadiusFor(Players) * 2f / TableLayout.AuthoredTableDiameter;
-        AddChild(Placeholder.Spawn(AssetManifest.Table, scale: new Vector3(tableScale, 1f, tableScale)));
-
-        // No hanging lamp model for now: the turret (GameDirector) hangs over the table centre instead.
+        var table = Placeholder.Spawn(AssetManifest.Table, scale: new Vector3(tableScale, 1f, tableScale));
+        AddChild(table);
+        ToonStyle.Apply(table);
 
         var camera = new SeatedCamera();
         AddChild(camera);
@@ -97,6 +129,21 @@ public partial class GameTable : Node3D
         GetViewport().SetInputAsHandled();
         GetTree().Paused = true;
         _quitDialog.PopupCentered();
+    }
+
+    /// <summary>
+    /// Puts every mesh under <paramref name="node"/> on the given render layers. Also turns off their
+    /// shadows: they hang right next to the main light, so their shadows would be huge.
+    /// </summary>
+    private static void SetRenderLayers(Node node, uint layers)
+    {
+        if (node is VisualInstance3D visual)
+            visual.Layers = layers;
+        if (node is GeometryInstance3D geometry)
+            geometry.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+
+        foreach (var child in node.GetChildren())
+            SetRenderLayers(child, layers);
     }
 
     public override void _ExitTree()

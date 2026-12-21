@@ -90,7 +90,7 @@ scripts/                  Godot (presentation)
   MenuStyle.cs            Shared cartoon look: BuildScreen (sky, title, cream card), CartoonTheme for all
                           controls, FancyButton/MenuButton, AddCharacter (posed chipmunks). Colour text with
                           MenuStyle.Colour, not Modulate (Modulate darkens the ink).
-  GameTable.cs            3D scene: room, table, lamp, camera, HUD, director; Esc -> "Are you sure?"
+  GameTable.cs            3D scene: tree bar, stump table, lights (lamp + lanterns), camera, HUD, director; Esc -> "Are you sure?"
   GameDirector.cs         Engine <-> table glue: turn loop, bots, input, card layout, turret, ending
   TableLayout.cs          All positions; table radius scales with player count; camera poses
   CardView.cs             Card: rounded slab built in code, face/back art (assets/cards/), selected/playable rim
@@ -102,9 +102,10 @@ scripts/                  Godot (presentation)
   Placeholder.cs, AssetManifest.cs      Grey placeholders that swap for real assets by path
 docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, who made it, Steam AI disclosure
 docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original designs)
-tools/blender/            Blender Python: chipmunk.py (+ arm poses), turret.py, common.py, export_assets.py,
+tools/blender/            Blender Python: chipmunk.py (+ arm poses), turret.py, environment.py (tree bar, stump
+                          table, mushroom stool), common.py, export_assets.py [characters|turret|environment],
                           render_previews.py, render_menu.py (menu logo + posed cast -> assets/ui/menu/)
-tools/textures/, tools/audio/   Face decals, splatter, card art (cards.py), turret sounds (numpy)
+tools/textures/, tools/audio/   Face decals, splatter, card art (cards.py), wood (wood.py), turret sounds (numpy)
 assets/                   Exported .glb/.png/.wav (plain git); regenerate with tools/blender/export_assets.py
 ```
 

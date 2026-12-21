@@ -1,12 +1,14 @@
 """Exports the game-ready assets into assets/ (run from the repo root, needs `pip install bpy`):
 
-    python3 tools/blender/export_assets.py
+    python3 tools/blender/export_assets.py [characters|turret|environment]
 
 Writes:
   assets/characters/chipmunk_<variant>.glb   CHAR-OPPONENT variants (scaled to the seat slot)
   assets/characters/textures/*.png           baked face textures: muzzle_<expression>, eye_<style>,
                                              cheek_blush (the game swaps these to change expression)
   assets/props/turret.glb                    PROP-TURRET (nodes TurretMount > TurretSwivel > TurretGun)
+  assets/environment/room.glb, table.glb,    ENV-ROOM (nodes Room, Beam, Lanterns), ENV-TABLE,
+    stool.glb, chair.glb                     PROP-STOOL / PROP-CHAIR (tools/blender/environment.py)
 
 Materials are exported as plain colours / baked textures; the game applies cel shading and the
 outline material by name (scripts/ToonStyle.cs). Fronts face +Z, Y up, metres.
@@ -21,11 +23,15 @@ sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 from chipmunk import EXPRESSIONS, VARIANTS, build_chipmunk  # noqa: E402
 from turret import build_turret  # noqa: E402
+import environment  # noqa: E402
 
 ROOT = HERE.parent.parent
 CHAR_DIR = ROOT / "assets" / "characters"
 TEX_DIR = CHAR_DIR / "textures"
 PROP_DIR = ROOT / "assets" / "props"
+ENV_DIR = ROOT / "assets" / "environment"
+WOOD = Path("/tmp/lh_wood")
+FONT = ROOT / "assets" / "ui" / "fonts" / "ArchivoBlack-Regular.ttf"
 DECALS = Path("/tmp/lh_decals")
 
 # Chipmunks are modelled ~1.1 m tall (with hat). In game they stand on a stool at the table
@@ -68,14 +74,36 @@ def export_turret():
     common.export_glb(PROP_DIR / "turret.glb", [mount])
 
 
+def export_environment():
+    """The tree bar (room.glb: Room + Beam + Lanterns), the stump table and the mushroom stool
+    (also used for your own seat, as chair.glb). Wood textures are embedded."""
+    subprocess.run([sys.executable, str(HERE.parent / "textures" / "wood.py"), str(WOOD)], check=True)
+    common.reset_scene()
+    room, beam, lanterns = environment.build_room(WOOD, FONT)
+    common.export_glb(ENV_DIR / "room.glb", [room, beam, lanterns])
+    common.reset_scene()
+    table = environment.build_table(WOOD)
+    common.export_glb(ENV_DIR / "table.glb", [table])
+    for name in ("stool", "chair"):
+        common.reset_scene()
+        stool = environment.build_stool(name.capitalize())
+        common.export_glb(ENV_DIR / f"{name}.glb", [stool])
+
+
 if __name__ == "__main__":
-    for d in (CHAR_DIR, TEX_DIR, PROP_DIR, DECALS):
+    # Optional argument: characters | turret | environment (default: everything).
+    what = sys.argv[1] if len(sys.argv) > 1 else "all"
+    for d in (CHAR_DIR, TEX_DIR, PROP_DIR, ENV_DIR, DECALS):
         d.mkdir(parents=True, exist_ok=True)
     common.EXPORT["enabled"] = True
     common.EXPORT["texture_dir"] = str(TEX_DIR)
     common.EXPORT["detail"] = 0.35  # ~6k triangles per chipmunk (plus the outline hull)
-    make_decals()
-    export_chipmunks()
-    bake_face_textures()
-    export_turret()
+    if what in ("characters", "all"):
+        make_decals()
+        export_chipmunks()
+        bake_face_textures()
+    if what in ("turret", "all"):
+        export_turret()
+    if what in ("environment", "all"):
+        export_environment()
     print("exported")

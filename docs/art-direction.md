@@ -59,8 +59,10 @@ Up to 5 opponents (plus the player's own paws later). One shared body, told apar
 
 ## The table and room
 
-A cosy den inside a hollow tree: warm wood walls, a **tree-stump table** with a polished top, mushroom
-stools as seats, little hanging lights. Warm browns and greens with pops of red and yellow.
+A cosy bar inside a hollow tree, **The Nut House** (an original name): warm wood walls, a curved bar with
+jars and bottles, knot-hole windows, fairy lights, a round rug, a **tree-stump table** with growth rings,
+mushroom stools as seats, lanterns hanging from the branch the turret hangs from. Warm browns with pops
+of red and yellow. (Built: `tools/blender/environment.py`.)
 
 ## The ceiling turret (replaced the bomb)
 

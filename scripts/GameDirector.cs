@@ -491,6 +491,7 @@ public partial class GameDirector : Node3D
             {
                 var chair = Placeholder.Spawn(AssetManifest.Chair, "your seat");
                 AddChild(chair);
+                ToonStyle.Apply(chair);
                 chair.GlobalTransform = _layout.SeatProp(seat, _layout.ChairRadius);
                 _seatProps.Add(chair);
                 continue;
@@ -499,6 +500,7 @@ public partial class GameDirector : Node3D
             // Chipmunks are small: they stand on a stool so their faces are at about your eye height.
             var stool = Placeholder.Spawn(AssetManifest.Stool, $"seat {seat}");
             AddChild(stool);
+            ToonStyle.Apply(stool);
             stool.GlobalTransform = _layout.SeatProp(seat, _layout.CharacterRadius);
             _seatProps.Add(stool);
 
