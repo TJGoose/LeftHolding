@@ -1,17 +1,15 @@
-"""The game chipmunk: the developer's Meshy models, with three faces to blend between.
+"""The game chipmunk: the developer's Meshy model, rigged and skinned by Meshy.
 
-Run from the repo root (needs bpy, numpy, scipy, opencv, pillow):
+Run from the repo root (needs bpy, pillow):
 
-    python3 tools/blender/meshy_chipmunk.py [export|preview|faces|menu]
+    python3 tools/blender/meshy_chipmunk.py [export|preview|menu]
 
-  - Base: the startled low-poly in its A-pose, rigged and skinned by Meshy (art-source/chipmunk_rigged/).
-    The A-pose keeps Meshy's own sculpted shoulders and neck with the arms down, and the rig's collarbones
-    lower the arms cleanly. Bones are renamed without the "mixamorig:" prefix (Godot dislikes ':').
-  - Faces (tools/blender/chipmunk_faces.py): shape keys "neutral" and "cheerful" on top of startled, plus
-    "dead_eyes" (closed lids with an X). Each face has its own colour texture on the same UVs; the game
-    blends the textures with the same weights as the shape keys (ChipmunkFace). Startled is what's left:
-    weights (neutral, cheerful) = (0, 0).
-  - Animations: idle_loop, nervous_loop, lose. Outline: a flipped shell with the same skin and shape keys.
+  - The startled low-poly in its A-pose, rigged and skinned by Meshy (art-source/chipmunk_rigged/), with its
+    own colour and normal maps (art-source/chipmunk_startled/). The A-pose keeps Meshy's own sculpted
+    shoulders and neck with the arms down, and the rig's collarbones lower the arms cleanly. Bones are
+    renamed without the "mixamorig:" prefix (Godot dislikes ':').
+  - One face for now: the startled expression as Meshy made it (no face morphs yet).
+  - Animations: idle_loop, nervous_loop, lose. Outline: a flipped shell with the same skin.
 
 Blender axes: Z up, the chipmunk faces -Y (= +Z in game); its left is +X. Exported to
 assets/characters/chipmunk.glb: feet at the origin, ~0.91 m tall.
@@ -27,15 +25,16 @@ import bpy  # noqa: E402
 from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 
 import common  # noqa: E402
-import chipmunk_faces as faces  # noqa: E402
 
 ROOT = HERE.parent.parent
-FACES_DIR = faces.OUT
-WORK = faces.WORK
+ART = ROOT / "art-source"
+BASE_FBX = ART / "chipmunk_rigged" / "Meshy_AI_Startled_Chipmunk_20261222_character_mixamo.fbx"
+COLOUR_TEX = ART / "chipmunk_startled" / "Meshy_AI_Startled_Chipmunk_20261222_texture.png"
+NORMAL_TEX = ART / "chipmunk_startled" / "Meshy_AI_Startled_Chipmunk_20261222_texture_normal.png"
+WORK = Path("/tmp/lh_chipmunk")
+TEXTURE_SIZE = 1024
 
 SCALE = 0.48            # source units -> metres (the chipmunk is ~0.91 m tall)
-DEFAULT_FACE = "neutral"
-FACE_TEXTURES = ("startled", "neutral", "cheerful")
 
 
 # ---- base: Meshy's rigged startled ---------------------------------------------------------------------
@@ -43,7 +42,7 @@ FACE_TEXTURES = ("startled", "neutral", "cheerful")
 def import_base():
     """Imports the rigged model, drops its rest action and the 'mixamorig:' prefix. (mesh, rig)"""
     common.reset_scene()
-    bpy.ops.import_scene.fbx(filepath=str(faces.BASE_FBX))
+    bpy.ops.import_scene.fbx(filepath=str(BASE_FBX))
     mesh = next(o for o in bpy.data.objects if o.type == "MESH")
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     mesh.name, rig.name = "Chipmunk", "ChipmunkRig"
@@ -55,35 +54,27 @@ def import_base():
     return mesh, rig
 
 
-def add_face_keys(mesh, keys):
-    """Shape keys: Basis (= startled), neutral, cheerful. keys: positions in the faces' source frame."""
-    import numpy as np
-    inv = mesh.matrix_world.inverted()
-    mesh.shape_key_add(name="Basis", from_mix=False)
-    for name in faces.TARGETS:
-        key = mesh.shape_key_add(name=name, from_mix=False)
-        world = keys[name] + np.array([0.0, 0.0, faces.Z_SHIFT])
-        for i, p in enumerate(world):
-            key.data[i].co = inv @ Vector(p)
-
-
-def face_image(name):
-    path = FACES_DIR / f"{name}.jpg"
-    return bpy.data.images.get(path.name) or bpy.data.images.load(str(path))
+def shrink(src, size=TEXTURE_SIZE):
+    """A copy of a source texture at game size (the exported .glb embeds it)."""
+    from PIL import Image
+    WORK.mkdir(parents=True, exist_ok=True)
+    out = WORK / f"{Path(src).stem}_{size}.png"
+    if not out.exists():
+        Image.open(src).convert("RGB").resize((size, size), Image.LANCZOS).save(out)
+    return out
 
 
 def chipmunk_material():
-    """Colour (the default face) + the shared normal map. The game swaps this for its blending shader,
-    matched by name."""
+    """Meshy's colour + normal maps. Named so the game can find it (ToonStyle cel-shades it)."""
     mat = bpy.data.materials.new("chipmunk_fur")
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = nodes["Principled BSDF"]
-    colour = nodes.new("ShaderNodeTexImage"); colour.name = "face"
-    colour.image = face_image(DEFAULT_FACE)
+    colour = nodes.new("ShaderNodeTexImage")
+    colour.image = bpy.data.images.load(str(shrink(COLOUR_TEX)))
     links.new(colour.outputs["Color"], bsdf.inputs["Base Color"])
     normal_tex = nodes.new("ShaderNodeTexImage")
-    normal_tex.image = bpy.data.images.load(str(FACES_DIR / "normal.png"))
+    normal_tex.image = bpy.data.images.load(str(shrink(NORMAL_TEX)))
     normal_tex.image.colorspace_settings.name = "Non-Color"
     normal = nodes.new("ShaderNodeNormalMap")
     links.new(normal_tex.outputs["Color"], normal.inputs["Color"])
@@ -91,60 +82,6 @@ def chipmunk_material():
     bsdf.inputs["Roughness"].default_value = 0.85
     bsdf.inputs["Metallic"].default_value = 0.0
     return mat
-
-
-# ---- dead eyes -------------------------------------------------------------------------------------------
-
-EYE_HALF_WIDTH, EYE_HALF_HEIGHT = 0.11, 0.12      # source units
-EYE_TURN_OUT = 25.0                               # degrees each eye faces outward
-DEAD_EYE_GROUP = "dead_eyes_parts"
-
-
-def add_dead_eyes(mesh, landmarks):
-    """Closed lids with a black X over each eye, joined into the mesh on the head bone. They sit hidden
-    inside the head in every shape but "dead_eyes"."""
-    lid_mat = common._plain_material("lid", common.hex_colour("f8e4b8"))
-    ink_mat = common._plain_material("dead_x", common.hex_colour("2b1a10"))
-    face_x = (landmarks["eye_r"][0] + landmarks["eye_l"][0]) / 2
-    parts = []
-    for key, side in (("eye_r", -1), ("eye_l", 1)):
-        x, y, z = landmarks[key]
-        centre = Vector((x, y + 0.02, z + faces.Z_SHIFT))       # pupils are painted on a bulge: sit on it
-        turn = math.radians(EYE_TURN_OUT) * side
-        out = Vector((math.sin(turn), -math.cos(turn), 0.08)).normalized()
-        lid = common.sphere(f"Lid{side}", 1.0, tuple(centre + out * 0.015),
-                            (EYE_HALF_WIDTH * 1.1, 0.03, EYE_HALF_HEIGHT * 1.1), lid_mat, segments=20, rings=10,
-                            rotation=(0.0, 0.0, turn))
-        parts.append(lid)
-        for k, angle in enumerate((45, -45)):
-            bar = common.box(f"X{side}{k}", (0.16, 0.012, 0.028), tuple(centre + out * 0.04), ink_mat, bevel=0.004)
-            bar.rotation_euler = (0.0, math.radians(angle), turn)
-            parts.append(bar)
-    common.apply_modifiers(parts)
-    hidden = Vector((face_x, 0.0, 0.6 + faces.Z_SHIFT))
-    real = []
-    for part in parts:
-        mw = part.matrix_world
-        real.extend(mw @ v.co for v in part.data.vertices)
-        part.vertex_groups.new(name="Head").add(list(range(len(part.data.vertices))), 1.0, "REPLACE")
-        part.vertex_groups.new(name=DEAD_EYE_GROUP).add(list(range(len(part.data.vertices))), 1.0, "REPLACE")
-    first_new = len(mesh.data.vertices)
-    for o in bpy.context.selected_objects:
-        o.select_set(False)
-    for part in parts:
-        part.select_set(True)
-    mesh.select_set(True)
-    bpy.context.view_layer.objects.active = mesh
-    bpy.ops.object.join()
-    mesh.select_set(False)
-    keys = mesh.data.shape_keys.key_blocks
-    inv = mesh.matrix_world.inverted()
-    dead = mesh.shape_key_add(name="dead_eyes", from_mix=False)
-    for n, p in enumerate(real):
-        i = first_new + n
-        for key in keys:
-            key.data[i].co = inv @ (p if key.name == "dead_eyes" else hidden)
-    return mesh
 
 
 # ---- placing: origin between the feet, metres -------------------------------------------------------------
@@ -315,7 +252,7 @@ OUTLINE_THICKNESS = 0.006  # metres
 
 def add_outline_shell(mesh):
     """A copy pushed out along its normals with flipped faces, all in material "Outline" (drawn as a flat
-    dark rim in game; see ToonStyle). Keeps the skin and every shape key so it follows the face."""
+    dark rim in game; see ToonStyle). Keeps the skin, so it bends with the chipmunk."""
     import bmesh
     shell = mesh.copy()
     shell.data = mesh.data.copy()
@@ -324,9 +261,6 @@ def add_outline_shell(mesh):
     normals = [v.normal.copy() for v in mesh.data.vertices]
     for v, n in zip(shell.data.vertices, normals):
         v.co += n * OUTLINE_THICKNESS
-    for key in shell.data.shape_keys.key_blocks:
-        for i, n in enumerate(normals):
-            key.data[i].co += n * OUTLINE_THICKNESS
     bm = bmesh.new()
     bm.from_mesh(shell.data)
     bmesh.ops.reverse_faces(bm, faces=bm.faces)
@@ -341,13 +275,9 @@ def add_outline_shell(mesh):
 
 
 def build_all():
-    keys = faces.cached()
-    landmarks = __import__("json").loads((WORK / "landmarks.json").read_text())[faces.BASE]
     mesh, rig = import_base()
-    add_face_keys(mesh, keys)
     mesh.data.materials.clear()
     mesh.data.materials.append(chipmunk_material())
-    add_dead_eyes(mesh, landmarks)
     place(mesh, rig)
     for poly in mesh.data.polygons:
         poly.use_smooth = True
@@ -372,28 +302,6 @@ def export(path=ROOT / "assets" / "characters" / "chipmunk.glb"):
 
 
 # ---- previews and menu art --------------------------------------------------------------------------------
-
-def set_face(mesh, weights, dead=False):
-    """weights: {"neutral": w, "cheerful": w} (startled = what's left). Also blends the face texture
-    (for renders: the heaviest face's texture)."""
-    keys = mesh.data.shape_keys.key_blocks
-    for name in faces.TARGETS:
-        keys[name].value = weights.get(name, 0.0)
-    keys["dead_eyes"].value = 1.0 if dead else 0.0
-    startled = 1.0 - sum(weights.values())
-    chosen = max(list(weights.items()) + [("startled", startled)], key=lambda kv: kv[1])[0]
-    mesh.data.materials["chipmunk_fur"].node_tree.nodes["face"].image = face_image(chosen)
-
-
-EXPRESSIONS = {
-    # game expression: (shape-key weights, dead eyes). Matches ChipmunkFace in the game.
-    "happy": ({"cheerful": 1.0}, False),
-    "smile": ({"neutral": 1.0}, False),
-    "nervous": ({}, False),
-    "shocked": ({}, False),
-    "dead": ({}, True),
-}
-
 
 def mute_animations():
     """Previews pose the rig by hand: stop the baked animation tracks overriding it."""
@@ -437,7 +345,6 @@ def preview():
     """Rig test: rest (A-pose), standing, side, nervous, the hit, the flop."""
     mesh, shell, rig = build_all()
     shell.hide_render = True
-    set_face(mesh, {"neutral": 1.0})
     cam, tgt = (0, -2.4, 0.5), (0, 0, 0.45)
     render_views(WORK / "rig_test.png", [
         ("rest", lambda: rest_pose(rig), cam, tgt, 40),
@@ -447,17 +354,6 @@ def preview():
         ("hit", lambda: hit(1)(rig), (1.2, -2.0, 0.6), tgt, 40),
         ("flop", lambda: hit(2)(rig), (1.6, -1.6, 0.6), tgt, 40),
     ])
-
-
-def preview_faces():
-    mesh, shell, rig = build_all()
-    shell.hide_render = True
-    standing_pose(rig)
-    cam, tgt = (0.0, -1.1, 0.7), (0.0, 0.0, 0.64)
-    shots = []
-    for name, (weights, dead) in EXPRESSIONS.items():
-        shots.append((name, (lambda w=weights, d=dead: set_face(mesh, w, d)), cam, tgt, 60))
-    render_views(WORK / "faces.png", shots, size=(420, 420))
 
 
 def _arms_up(rig, left, right):
@@ -494,12 +390,12 @@ def pose_point(rig):
 
 
 MENU_POSES = {
-    # file name: (pose, expression, held cards: None / "fan" / "stack")
-    "chestnut_wave": (pose_wave, "happy", None),
-    "honey_cheer": (pose_cheer, "happy", None),
-    "cocoa_cards": (pose_hold, "smile", "fan"),
-    "peaches_point": (pose_point, "smile", None),
-    "pebble_stack": (pose_hold, "nervous", "stack"),
+    # file name: (pose, held cards: None / "fan" / "stack")
+    "chestnut_wave": (pose_wave, None),
+    "honey_cheer": (pose_cheer, None),
+    "cocoa_cards": (pose_hold, "fan"),
+    "peaches_point": (pose_point, None),
+    "pebble_stack": (pose_hold, "stack"),
 }
 
 
@@ -539,10 +435,8 @@ def render_menu_art(out_dir=ROOT / "assets" / "ui" / "menu", samples=40):
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
     common.add_camera((-0.6, -2.1, 0.65), (0, 0, 0.47), lens=50)
-    for name, (pose, expression, held) in MENU_POSES.items():
+    for name, (pose, held) in MENU_POSES.items():
         pose(rig)
-        weights, dead = EXPRESSIONS[expression]
-        set_face(mesh, weights, dead)
         cards = add_cards(rig, held) if held else []
         common.setup_render(640, 800, samples=samples)
         path = out_dir / f"chipmunk_{name}.png"
@@ -559,4 +453,4 @@ def render_menu_art(out_dir=ROOT / "assets" / "ui" / "menu", samples=40):
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     what = sys.argv[1] if len(sys.argv) > 1 else "preview"
-    {"export": export, "preview": preview, "faces": preview_faces, "menu": render_menu_art}[what]()
+    {"export": export, "preview": preview, "menu": render_menu_art}[what]()

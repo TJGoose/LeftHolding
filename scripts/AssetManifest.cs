@@ -80,9 +80,8 @@ public static class AssetManifest
     /// <summary>
     /// The chipmunk (CHAR-CHIPMUNK), used at every seat for now: the developer's Meshy models (rigged and
     /// skinned by Meshy), built by tools/blender/meshy_chipmunk.py. Origin between the feet, faces +Z (the
-    /// table). Has an AnimationPlayer (idle_loop, nervous_loop, lose; see <see cref="ChipmunkRig"/>) and the
-    /// blend shapes neutral, cheerful and dead_eyes; its three face textures are blended to match
-    /// (see <see cref="ChipmunkFace"/>). It stands on a stool (<see cref="Stool"/>).
+    /// table). Has an AnimationPlayer (idle_loop, nervous_loop, lose; see <see cref="ChipmunkRig"/>); one
+    /// face (startled) for now. It stands on a stool (<see cref="Stool"/>).
     /// </summary>
     public static readonly AssetSpec Chipmunk = new(
         "CHAR-CHIPMUNK", "res://assets/characters/chipmunk.glb", new Vector3(0.45f, 0.92f, 0.4f),
