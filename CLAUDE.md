@@ -101,7 +101,8 @@ scripts/                  Godot (presentation)
   ChipmunkFace.cs         Expressions: placeholder for now (one startled face); the game's calls stay in place
   ChipmunkRig.cs          Chipmunk animations: Meshy idles idle_a..d chained at random, nervous_loop, lose
   Hud.cs, PowerPopup.cs, EventText.cs   HUD, buttons under the hand, power-card popups, log text
-  SeatedCamera.cs         Seated view (right-drag look), Tab overhead view, shake
+  SeatedCamera.cs         Seated view (right-drag look), Tab overhead view, F2 admin free-look above the table
+                          (dev tool: right-drag 360, wheel for height; not in Settings), shake
   GameSettings.cs, InputActions.cs      Saved settings (user://settings.cfg), rebindable keys
   Placeholder.cs, AssetManifest.cs      Grey placeholders that swap for real assets by path
 docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, who made it, Steam AI disclosure

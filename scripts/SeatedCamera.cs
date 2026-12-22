@@ -9,6 +9,9 @@ namespace LeftHolding.Game;
 /// Field of view, look sensitivity and vertical invert come from <see cref="GameSettings"/>.
 /// - Overhead: looking down on the whole table, your seat at the bottom of the screen.
 /// Tab (<see cref="InputActions.ToggleOverhead"/>) switches between them with a short glide.
+/// - Admin (developer tool, F2, <see cref="InputActions.ToggleAdminCamera"/>): above the table centre;
+///   hold right mouse to turn a full 360 and look up or down, mouse wheel to rise or sink. F2 again
+///   glides back to the view you came from. Not shown in Settings.
 ///
 /// The overhead view can't reveal anything: hidden cards (opponents' hands, face-down cards,
 /// draw and burn piles) are rendered with blank faces, so there is nothing to see from any angle.
@@ -20,6 +23,10 @@ public partial class SeatedCamera : Camera3D
     private const float MinPitch = -1.1f;
     private const float MaxPitch = 0.25f;
     private const double GlideSeconds = 0.45;
+    private const float AdminMaxPitch = 1.45f;
+    private const float AdminMinHeight = 0.9f;
+    private const float AdminMaxHeight = 3.6f;
+    private const float AdminHeightStep = 0.15f;
 
     /// <summary>
     /// Render layer for things that would block the overhead view (the hanging turret). The overhead
@@ -39,7 +46,14 @@ public partial class SeatedCamera : Camera3D
     private double _shakeTotal;
     private double _shakeLeft;
 
+    private float _adminYaw;
+    private float _adminPitch;
+    private float _adminHeight = 1.7f;
+
     public bool IsOverhead { get; private set; }
+
+    /// <summary>The developer's free-look view above the table is on.</summary>
+    public bool IsAdmin { get; private set; }
 
     public override void _Ready()
     {
@@ -89,6 +103,7 @@ public partial class SeatedCamera : Camera3D
         _yaw = 0f;
         _pitch = restPitch;
         IsOverhead = false;
+        IsAdmin = false;
         CullMask = AllLayers;
         Transform = SeatedTransform();
     }
@@ -107,8 +122,47 @@ public partial class SeatedCamera : Camera3D
             .SetEase(Tween.EaseType.InOut);
     }
 
+    public void SetAdmin(bool admin)
+    {
+        if (IsAdmin == admin)
+            return;
+
+        IsAdmin = admin;
+        if (admin)
+        {
+            // Start looking the way the seat does, so the glide is short.
+            _adminYaw = _yaw;
+            _adminPitch = 0f;
+        }
+
+        CullMask = !admin && IsOverhead ? AllLayers & ~OverheadHiddenLayer : AllLayers;
+        Glide(admin ? AdminTransform() : IsOverhead ? _overheadTransform : SeatedTransform());
+    }
+
+    private void Glide(Transform3D target)
+    {
+        _glide?.Kill();
+        _glide = CreateTween();
+        _glide.TweenProperty(this, "transform", target, GlideSeconds)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.InOut);
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event.IsActionPressed(InputActions.ToggleAdminCamera))
+        {
+            GetViewport().SetInputAsHandled();
+            SetAdmin(!IsAdmin);
+            return;
+        }
+
+        if (IsAdmin)
+        {
+            AdminInput(@event);
+            return;
+        }
+
         if (@event.IsActionPressed(InputActions.ToggleOverhead))
         {
             GetViewport().SetInputAsHandled();
@@ -127,6 +181,34 @@ public partial class SeatedCamera : Camera3D
             Transform = SeatedTransform();
         }
     }
+
+    private void AdminInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
+        {
+            float sensitivity = Sensitivity * GameSettings.LookSensitivity;
+            float vertical = GameSettings.InvertLookY ? -1f : 1f;
+            _adminYaw = Mathf.Wrap(_adminYaw - motion.Relative.X * sensitivity, -Mathf.Pi, Mathf.Pi);
+            _adminPitch = Mathf.Clamp(_adminPitch - motion.Relative.Y * sensitivity * vertical, -AdminMaxPitch, AdminMaxPitch);
+        }
+        else if (@event is InputEventMouseButton { Pressed: true } wheel &&
+                 wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+        {
+            float step = wheel.ButtonIndex == MouseButton.WheelUp ? AdminHeightStep : -AdminHeightStep;
+            _adminHeight = Mathf.Clamp(_adminHeight + step, AdminMinHeight, AdminMaxHeight);
+        }
+        else
+        {
+            return;
+        }
+
+        _glide?.Kill();
+        Transform = AdminTransform();
+        GetViewport().SetInputAsHandled();
+    }
+
+    private Transform3D AdminTransform() =>
+        new(Basis.FromEuler(new Vector3(_adminPitch, _adminYaw, 0f)), new Vector3(0f, _adminHeight, 0f));
 
     private Transform3D SeatedTransform() =>
         new(Basis.FromEuler(new Vector3(_pitch, _yaw, 0f)), _seatPosition);
