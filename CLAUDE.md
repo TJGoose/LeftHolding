@@ -96,18 +96,23 @@ scripts/                  Godot (presentation)
   TableLayout.cs          All positions; table radius scales with player count; camera poses
   CardView.cs             Card: rounded slab built in code, face/back art (assets/cards/), selected/playable rim
   Turret.cs               Ceiling turret: swivels to the current player (servo + clicks), fires at the end
-  ToonStyle.cs, ChipmunkFace.cs, Gore.cs   Cel shading/outlines for chipmunks; expression texture swaps; red splash
+  ToonStyle.cs, Gore.cs   Cel shading/outlines for chipmunks and the bar; red splash
+  ChipmunkFace.cs         Expressions: placeholder for now (one startled face); the game's calls stay in place
+  ChipmunkRig.cs          Chipmunk animations: idle_loop, nervous_loop, lose (AnimationPlayer)
   Hud.cs, PowerPopup.cs, EventText.cs   HUD, buttons under the hand, power-card popups, log text
   SeatedCamera.cs         Seated view (right-drag look), Tab overhead view, shake
   GameSettings.cs, InputActions.cs      Saved settings (user://settings.cfg), rebindable keys
   Placeholder.cs, AssetManifest.cs      Grey placeholders that swap for real assets by path
 docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, who made it, Steam AI disclosure
 docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original designs)
-tools/blender/            Blender Python: chipmunk.py (+ arm poses), turret.py, environment.py (tree bar, stump
+tools/blender/            Blender Python: meshy_chipmunk.py (the game chipmunk: the developer's Meshy model and
+                          Meshy's rig; animations, outline, menu poses; export|preview|menu),
+                          chipmunk.py (old code-built chipmunks), turret.py, environment.py (tree bar, stump
                           table, mushroom stool), common.py, export_assets.py [characters|turret|environment],
                           render_previews.py, render_menu.py (menu logo + posed cast -> assets/ui/menu/)
 tools/textures/, tools/audio/   Face decals, splatter, card art (cards.py), wood (wood.py), turret sounds (numpy)
 assets/                   Exported .glb/.png/.wav (plain git); regenerate with tools/blender/export_assets.py
+art-source/               Original sources (Meshy FBX + textures); .gdignore'd; big files go through LFS
 ```
 
 The claude.ai Project ("Left Holding") holds the original rules write-up, the architecture doc,
@@ -127,8 +132,8 @@ the deck proposal and the Python balancing sim.
   the finish order). Round 1 uses the setup screen's deck; later rounds the standard deck for the players
   left. A chosen same-rank burn length longer than the round's deck allows becomes "all copies".
   The table never resizes during a match.
-- The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks; faces: smile by
-  default, nervous while targeted, a big relieved grin for the one it just moved off) and at each round's end turns on the loser and fires (opponent: X-eyes, red splash,
+- The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks; the chipmunks keep
+  their startled face for now; nervous animation while targeted) and at each round's end turns on the loser and fires (opponent: red splash,
   head snaps back then slumps onto the table edge for the rest of the match, blood decal on the table;
   you: screen splatter, then you watch the bots play it out).
 

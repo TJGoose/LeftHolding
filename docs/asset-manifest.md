@@ -57,8 +57,12 @@ emissive and keep their glow. Previews: `docs/previews/tree_bar_seat.png`, `tree
 
 ## Characters
 
+**Current chipmunk (Dec 2026): CHAR-CHIPMUNK, used at every seat.** The older code-built chipmunks below are
+kept in the repo but no longer used in game.
+
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
+| CHAR-CHIPMUNK | `assets/characters/chipmunk.glb` | ~0.45 × 0.91 × 0.4 | **Model, textures, rig and skin made by:** the developer with **Meshy AI** (Pro plan: privately owned, no attribution needed; AI-generated): the startled low-poly in its A-pose, rigged and skinned by Meshy (Mixamo-style skeleton, 39 bones incl. collarbones, ears and tail). Sources in `art-source/` (not committed: LFS). **Animations, outline and assembly made by:** Claude (`tools/blender/meshy_chipmunk.py export`). The A-pose keeps Meshy's own shoulders and neck with the arms down. Bones renamed without `mixamorig:`. One face for now: the startled expression as Meshy made it (no face morphs; `ChipmunkFace` is a placeholder). Animations (`ChipmunkRig`): `idle_loop`, `nervous_loop`, `lose` (head snaps back, then flops forward; the game also tips the body 15° so the face lands on the table edge). Standing: arms lowered from the A-pose and the head brought level (the sculpt looks up). Outline: a flipped shell with the same skin. Embedded: Meshy's colour + normal maps at 1024 px (JPEG). ~5.2k vertices; 0.9 MB. | 🟨 |
 | CHAR-CHIPMUNK-CHESTNUT | `assets/characters/chipmunk_chestnut.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude (`tools/blender/chipmunk.py`). Seat 1. Acorn cap. | 🟨 |
 | CHAR-CHIPMUNK-HONEY | `assets/characters/chipmunk_honey.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 2. Red neckerchief. | 🟨 |
 | CHAR-CHIPMUNK-COCOA | `assets/characters/chipmunk_cocoa.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 3. Round glasses. | 🟨 |
@@ -141,7 +145,7 @@ Later:
 |---|---|---|---|
 | UI-MENU | `scripts/MainMenu.cs`, `scripts/MenuSky.cs` | Title screen. Light-blue sky drawn in code (gradient, slowly turning sun rays, drifting clouds), the logo, the five chipmunks posed around it (pop in, then sway and bob), and chunky yellow buttons (`MenuStyle.FancyButton`: thick outline, block edge, grow + wobble on hover, sink when pressed). | 🟨 |
 | UI-MENU-LOGO | `assets/ui/menu/logo.png` | **Made by:** Claude (`tools/blender/render_menu.py logo`). "LEFT HOLDING" in extruded Archivo Black letters, each tilted a little, orange depth layer, red cartoon drips off the O and N; outlines drawn in 2D from an object-ID render. 1151×611, shown 700 px wide. | 🟨 |
-| UI-MENU-CAST | `assets/ui/menu/chipmunk_{chestnut_wave,honey_cheer,cocoa_cards,peaches_point,pebble_stack}.png` | **Made by:** Claude (`tools/blender/render_menu.py poses`). The cast posed for the menu (arm poses + held cards in `chipmunk.py`): Chestnut waving, Honey cheering, Cocoa with a hand of cards, Peaches pointing at the title, Pebble nervously holding a huge pile. Transparent, cropped, ~540 px tall. | 🟨 |
+| UI-MENU-CAST | `assets/ui/menu/chipmunk_{chestnut_wave,honey_cheer,cocoa_cards,peaches_point,pebble_stack}.png` | **Rendered by:** Claude (`tools/blender/meshy_chipmunk.py menu`) from CHAR-CHIPMUNK (the developer's Meshy model, startled face): waving, cheering, holding a hand of cards, pointing at the title, nervously clutching a huge pile. Transparent, cropped. (File names are from the old cast so the menus pick them up unchanged.) | 🟨 |
 | UI-FONT-TITLE | `assets/ui/fonts/ArchivoBlack-Regular.ttf` | **Third-party:** Archivo Black by the Archivo Black Project Authors, **SIL Open Font License 1.1** (`assets/ui/fonts/OFL-ArchivoBlack.txt`, keep it alongside). Logo, titles, buttons, tabs, headings. Not AI-generated. | ✅ |
 | UI-FONT-BODY | `assets/ui/fonts/FiraSans-SemiBold.ttf` | **Third-party:** Fira Sans by The Mozilla Foundation and Telefonica S.A., **SIL Open Font License 1.1** (`assets/ui/fonts/OFL-FiraSans.txt`). Menu text (labels, notes, values). Not AI-generated. | ✅ |
 | UI-SETUP | `scripts/SinglePlayerSetup.cs`, `scripts/SettingsMenu.cs`, `scripts/MenuStyle.cs` | Sub-menus in the same cartoon style as the title screen: sky backdrop, chunky yellow title, cream card with a thick outline, block buttons, and `MenuStyle.CartoonTheme` styling every control (drop-downs, on/off pill switches, sliders with round knobs, tabs, scroll bars, tooltips). Switch/knob/arrow icons are drawn in code. Setup has Chestnut waving and Honey cheering; Settings has Cocoa and Peaches pointing at the card. | 🟨 |
@@ -156,9 +160,11 @@ Steam asks about AI-generated content players see or hear ("pre-generated" conte
 was made by Claude (an AI) from the developer's direction, using scripts in `tools/`, and must be declared.
 The store-page note is written from this list.
 
-- 3D models: the five chipmunk characters (`assets/characters/chipmunk_*.glb`) and the ceiling turret
-  (`assets/props/turret.glb`).
-- Textures: chipmunk face textures (mouths, eyes, blush) in `assets/characters/textures/`.
+- 3D models: the chipmunk (`assets/characters/chipmunk.glb`): generated, textured, rigged and skinned by
+  the developer with Meshy AI; animations and outline by Claude. Also the older
+  code-built chipmunks (`assets/characters/chipmunk_<variant>.glb`, not used in game now) and the ceiling
+  turret (`assets/props/turret.glb`).
+- Textures: the old chipmunks' face textures (mouths, eyes, blush) in `assets/characters/textures/` (not used in game now).
 - Environment: the tree bar room (incl. its wood, rug and sign), the stump table and the mushroom
   stools (`assets/environment/`).
 - Card art: all number and power faces, the back and the hidden face (`assets/cards/`).

@@ -78,25 +78,18 @@ public static class AssetManifest
         "CHAIR - your seat (a mushroom stool for now). Origin at floor centre, front faces +Z (toward table).");
 
     /// <summary>
-    /// The chipmunk opponents, one per seat (seat 1 gets the first...). Standing on a stool
-    /// (<see cref="Stool"/>), origin between the feet, facing +Z (the table). Face textures are swapped by <see cref="ChipmunkFace"/>.
+    /// The chipmunk (CHAR-CHIPMUNK), used at every seat for now: the developer's Meshy models (rigged and
+    /// skinned by Meshy), built by tools/blender/meshy_chipmunk.py. Origin between the feet, faces +Z (the
+    /// table). Has an AnimationPlayer (idle_loop, nervous_loop, lose; see <see cref="ChipmunkRig"/>); one
+    /// face (startled) for now. It stands on a stool (<see cref="Stool"/>).
     /// </summary>
-    public static readonly AssetSpec[] Opponents =
-    {
-        Chipmunk("chestnut", "Chestnut, acorn cap"),
-        Chipmunk("honey", "Honey, red neckerchief"),
-        Chipmunk("cocoa", "Cocoa, round glasses"),
-        Chipmunk("peaches", "Peaches, flower"),
-        Chipmunk("pebble", "Pebble, striped beanie"),
-    };
+    public static readonly AssetSpec Chipmunk = new(
+        "CHAR-CHIPMUNK", "res://assets/characters/chipmunk.glb", new Vector3(0.45f, 0.92f, 0.4f),
+        "CHIPMUNK - stands on a stool, origin between feet, faces +Z (toward table).");
 
-    /// <summary>The opponent model for a seat (seats 1..5).</summary>
-    public static AssetSpec OpponentFor(int seat) => Opponents[(seat - 1 + Opponents.Length) % Opponents.Length];
+    /// <summary>The opponent model for a seat. One model for every seat for now (new textures later).</summary>
+    public static AssetSpec OpponentFor(int seat) => Chipmunk;
 
-    private static AssetSpec Chipmunk(string variant, string who) => new(
-        $"CHAR-CHIPMUNK-{variant.ToUpperInvariant()}", $"res://assets/characters/chipmunk_{variant}.glb",
-        new Vector3(0.45f, 1.0f, 0.4f),
-        $"CHIPMUNK - {who}. Stands on a stool, origin between feet, faces +Z (toward table).");
 
     // ---- cards (tools/textures/cards.py) -----------------------------------------------------------
 

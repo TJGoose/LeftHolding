@@ -38,7 +38,7 @@ public sealed class TableLayout
     private float EdgeRadius => TableRadius - 0.05f;
 
     /// <summary>Where the chipmunks (and their stools) stand: their fronts just behind the table edge.</summary>
-    public float CharacterRadius => TableRadius + 0.4f;
+    public float CharacterRadius => TableRadius + 0.3f;
 
     /// <summary>Height of the stool the chipmunks stand on, which lifts their faces to about eye height.</summary>
     public const float StoolHeight = 0.45f;
@@ -106,15 +106,16 @@ public sealed class TableLayout
 
     /// <summary>
     /// A chipmunk's face, in its own frame (origin between its feet, +Z toward the table):
-    /// head centre is ~0.67 m up; aim a little in front of it, at the muzzle.
+    /// the nose is ~0.6 m up and ~0.23 m forward (measured on the rigged model, standing).
     /// </summary>
-    public static readonly Vector3 ChipmunkFaceSpot = new(0f, 0.67f, 0.2f);
+    public static readonly Vector3 ChipmunkFaceSpot = new(0f, 0.6f, 0.23f);
 
     /// <summary>
-    /// How far a shot chipmunk slumps forward (degrees, tipping from its feet) so its head rests on the
-    /// table edge: its head centre ends up just over the edge at about 0.98 m, the table top is 0.75.
+    /// How far a shot chipmunk tips forward from its feet: with its "lose" animation (head and arms
+    /// flopped forward) this lands its face on the table edge, arms hanging down the stump
+    /// (checked in Blender with the real table and stool).
     /// </summary>
-    public const float SlumpDegrees = 34f;
+    public const float SlumpDegrees = 15f;
 
     /// <summary>A chipmunk standing on its stool at a seat, front (+Z) facing the table.</summary>
     public Transform3D CharacterSpot(int seat) =>
