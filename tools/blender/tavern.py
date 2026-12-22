@@ -11,7 +11,8 @@ Source: art-source/tavern/tavern.glb + tavern.tscn (Meshy's Godot export: the ro
   - Cuts the four heavy Meshy props (fireplace, chandelier, bar, barrel) to DECIMATE of their
     triangles, and shrinks every texture to at most TEXTURE_SIZE as JPEG.
   - Scales the room by SCALE so its table top lands on the game's (0.75 m), with the table centre at the
-    origin. Seat 0 (you) is on the south side (+Z), looking north at the fireplace, like Meshy's "01 South".
+    origin. Seat 0 (you) is on the south side (+Z), facing north (door, bar), the fireplace behind,
+    like Meshy's "01 South".
   - The round table goes to its own file, exactly 1.9 m across with its top at 0.75 m, so the game can
     scale it to the player count (TableLayout.AuthoredTableDiameter) the way it did the stump.
   - Writes scripts/TavernLayout.cs: the .tscn's lights moved to game space, and where the turret hangs
@@ -305,8 +306,8 @@ def preview(glbs=(OUT_ROOM, OUT_TABLE), out=WORK / "tavern_game.png", tag="game"
     WORK.mkdir(parents=True, exist_ok=True)
     shots = [
         ("seat", (0, 1.25, 1.2), (0, 0.55, -1.5), 24),          # your seat (game: z +1.2, eye 1.22)
-        ("room", (3.6, 3.4, 3.4), (-1.0, 0.9, -1.6), 16),
-        ("fireplace", (-1.4, 1.3, -2.4), (-3.2, 1.0, -5.4), 30),
+        ("room", (3.2, 2.5, 2.8), (-1.0, 1.0, -1.6), 16),
+        ("fireplace", (0.2, 1.3, 1.4), (1.55, 1.0, 3.9), 34),          # behind your seat (south wall)
         ("chandelier", (1.0, 2.0, 0.2), (0.0, 3.2, -1.9), 26),
     ]
     images = []

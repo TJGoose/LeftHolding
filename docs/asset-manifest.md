@@ -39,7 +39,7 @@ room, embedded textures, lights, 24 reference cameras; source in `art-source/tav
 game-ready by** Claude (`python3 tools/blender/tavern.py export`): reference cameras dropped, the four heavy
 props (fireplace, chandelier, bar, barrel) cut to 15% of their triangles, textures at
 most 1024 px JPEG, the whole room scaled by 0.84 so its table top is at the game's 0.75 m, with the table
-centre at the origin (you sit on the south side, +Z, looking at the fireplace). Its lights and environment
+centre at the origin (you sit on the south side, +Z, facing the door and the bar, with the fireplace behind you). Its lights and environment
 go into `scripts/TavernLayout.cs` (generated; `GameTable` adds them plus one unseen light over the table).
 Not cel-shaded: Meshy's own cartoon painting. Preview: `docs/previews/tavern.png`.
 
@@ -48,7 +48,7 @@ is no longer used in game; the files stay. The mushroom stools still are.
 
 | ID | Path | Size | Notes | Status |
 |---|---|---|---|---|
-| ENV-ROOM | `assets/environment/tavern.glb` | ~10 × 10 m, ceiling to ~5 m | The tavern, everything but the table: plank floor, timber walls with leaded windows and a door, vaulted roof with trusses, stairs and a curved balcony, stone fireplace with a chipmunk crest, bar counter and back bar, acorn barrel, acorn pennants, wall lanterns, the red rug, and the wagon-wheel chandelier (north of the table; the turret hangs under its hub). ~240k tris, 1024 px JPEG textures, 16 MB. | 🟨 |
+| ENV-ROOM | `assets/environment/tavern.glb` | ~10 × 10 m, ceiling to ~5 m | The tavern, everything but the table: plank floor, timber walls with leaded windows and a door, vaulted roof with trusses, a straight staircase up to a wraparound gallery, stone fireplace with a chipmunk crest on the south wall (behind your seat), bar counter and back bar, acorn barrel, acorn pennants, wall lanterns, the red rug, and the wagon-wheel chandelier (north of the table; the turret hangs under its hub). ~240k tris, 1024 px JPEG textures, 16 MB. | 🟨 |
 | ENV-TABLE | `assets/environment/tavern_table.glb` | Ø1.9, 0.75 high | The tavern's round oak table on its own. **Authored at Ø1.9 m, playing surface at y = 0.75** (Meshy's 2.47 m table squeezed to fit), origin at floor centre; scaled in X/Z only by player count (2p Ø1.3 … 6p Ø1.9, `TableLayout.RadiusFor`). | 🟨 |
 | ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | **Not placed:** the tavern has its chandelier and lanterns. The table light is an unseen OmniLight3D in `GameTable.cs` at y = 1.97. | ⬜ |
 | PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | Your seat, 0.4 m beyond the table edge: the mushroom stool for now. Origin at floor centre, front +Z. | 🟨 |
