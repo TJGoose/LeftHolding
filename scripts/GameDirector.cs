@@ -176,8 +176,10 @@ public partial class GameDirector : Node3D
         // Survivors cheer up for the new round; the dead stay dead.
         foreach (var (seat, chipmunk) in _opponents)
         {
-            if (!_dead.ContainsKey(seat))
-                ChipmunkFace.Set(chipmunk, ChipmunkFace.Smile);
+            if (_dead.ContainsKey(seat))
+                continue;
+            ChipmunkFace.Set(chipmunk, ChipmunkFace.Smile);
+            ChipmunkRig.Play(chipmunk, ChipmunkRig.Idle);
         }
 
         LogEvents(events);
@@ -603,6 +605,7 @@ public partial class GameDirector : Node3D
             AddChild(opponent);
             ToonStyle.Apply(opponent);
             ChipmunkFace.Set(opponent, ChipmunkFace.Smile, ChipmunkFace.EyesOpen);
+            ChipmunkRig.StartIdle(opponent);
             opponent.GlobalTransform = _layout.CharacterSpot(seat);
             _seatProps.Add(opponent);
             _opponents[seat] = opponent;
@@ -654,10 +657,14 @@ public partial class GameDirector : Node3D
             _opponents.TryGetValue(previous, out var relieved))
         {
             ChipmunkFace.Set(relieved, ChipmunkFace.Happy);
+            ChipmunkRig.Play(relieved, ChipmunkRig.Idle);
             _relievedSeat = previous;
         }
         if (_opponents.TryGetValue(seat, out var targeted))
+        {
             ChipmunkFace.Set(targeted, ChipmunkFace.Nervous);
+            ChipmunkRig.Play(targeted, ChipmunkRig.Nervous);
+        }
 
         _targetSeat = seat;
         _turret.AimAt(HeadPosition(seat), 0.65 * GameSettings.SpeedFactor);
@@ -711,9 +718,11 @@ public partial class GameDirector : Node3D
     }
 
     /// <summary>
-    /// The hit: the head snaps back (the whole chipmunk tips back from its feet), hangs there a moment,
-    /// then it slumps forward with its head on the table edge, gives a little bounce, and stays put.
-    /// A blood splat spreads on the table under its head.
+    /// The hit: the head snaps back, hangs there a moment, then the chipmunk slumps forward with its
+    /// face on the table edge, gives a little bounce, and stays put. A blood splat spreads on the table
+    /// under its head. With the rigged model the "lose" animation does the head snap and the floppy
+    /// head and arms; the whole body only tips forward from its feet. (Older models: the whole body
+    /// tips back for the snap.)
     /// </summary>
     private void SlumpDead(Node3D chipmunk, int seat)
     {
@@ -723,9 +732,17 @@ public partial class GameDirector : Node3D
 
         // Positive tips the head forward (toward the table, +Z), negative back.
         var tween = chipmunk.CreateTween();
-        tween.TweenProperty(chipmunk, "global_transform", Tilted(-24f), 0.07)
-            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-        tween.TweenInterval(0.25);
+        if (ChipmunkRig.Play(chipmunk, ChipmunkRig.Lose))
+        {
+            // The animation's head snap takes ~0.4 s; then tip over as it flops.
+            tween.TweenInterval(0.4);
+        }
+        else
+        {
+            tween.TweenProperty(chipmunk, "global_transform", Tilted(-24f), 0.07)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            tween.TweenInterval(0.25);
+        }
         tween.TweenProperty(chipmunk, "global_transform", Tilted(TableLayout.SlumpDegrees), 0.55)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
         tween.TweenProperty(chipmunk, "global_transform", Tilted(TableLayout.SlumpDegrees - 5f), 0.09)
