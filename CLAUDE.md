@@ -98,7 +98,7 @@ scripts/                  Godot (presentation)
   Turret.cs               Ceiling turret: swivels to the current player (servo + clicks), fires at the end
   ToonStyle.cs, Gore.cs   Cel shading/outlines for chipmunks and the bar; red splash
   ChipmunkFace.cs         Expressions: placeholder for now (one startled face); the game's calls stay in place
-  ChipmunkRig.cs          Chipmunk animations: idle_loop, nervous_loop, lose (AnimationPlayer)
+  ChipmunkRig.cs          Chipmunk animations: Meshy idles idle_a..d chained at random, nervous_loop, lose
   Hud.cs, PowerPopup.cs, EventText.cs   HUD, buttons under the hand, power-card popups, log text
   SeatedCamera.cs         Seated view (right-drag look), Tab overhead view, shake
   GameSettings.cs, InputActions.cs      Saved settings (user://settings.cfg), rebindable keys
@@ -106,7 +106,7 @@ scripts/                  Godot (presentation)
 docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, who made it, Steam AI disclosure
 docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original designs)
 tools/blender/            Blender Python: meshy_chipmunk.py (the game chipmunk: the developer's Meshy model and
-                          Meshy's rig; animations, outline, menu poses; export|preview|menu),
+                          Meshy's rig; animations, outline, menu poses; export|preview|idles|menu),
                           chipmunk.py (old code-built chipmunks), turret.py, environment.py (tree bar, stump
                           table, mushroom stool), common.py, export_assets.py [characters|turret|environment],
                           render_previews.py, render_menu.py (menu logo + posed cast -> assets/ui/menu/)

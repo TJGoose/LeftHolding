@@ -2,14 +2,15 @@
 
 Run from the repo root (needs bpy, pillow):
 
-    python3 tools/blender/meshy_chipmunk.py [export|preview|menu]
+    python3 tools/blender/meshy_chipmunk.py [export|preview|idles|menu]
 
   - The startled low-poly in its A-pose, rigged and skinned by Meshy (art-source/chipmunk_rigged/), with its
     own colour and normal maps (art-source/chipmunk_startled/). The A-pose keeps Meshy's own sculpted
     shoulders and neck with the arms down, and the rig's collarbones lower the arms cleanly. Bones are
     renamed without the "mixamorig:" prefix (Godot dislikes ':').
   - One face for now: the startled expression as Meshy made it (no face morphs yet).
-  - Animations: idle_loop, nervous_loop, lose. Outline: a flipped shell with the same skin.
+  - Animations: idle_a..idle_d (the developer's Meshy idles, art-source/chipmunk_idles/, retargeted with
+    the head brought level), nervous_loop, lose (made here). Outline: a flipped shell with the same skin.
 
 Blender axes: Z up, the chipmunk faces -Y (= +Z in game); its left is +X. Exported to
 assets/characters/chipmunk.glb: feet at the origin, ~0.91 m tall.
@@ -31,6 +32,15 @@ ART = ROOT / "art-source"
 BASE_FBX = ART / "chipmunk_rigged" / "Meshy_AI_Startled_Chipmunk_20261222_character_mixamo.fbx"
 COLOUR_TEX = ART / "chipmunk_startled" / "Meshy_AI_Startled_Chipmunk_20261222_texture.png"
 NORMAL_TEX = ART / "chipmunk_startled" / "Meshy_AI_Startled_Chipmunk_20261222_texture_normal.png"
+IDLE_DIR = ART / "chipmunk_idles"
+# Meshy's idle animations for the same rig (exported names -> source file). Godot plays them in a random
+# order, one after another (see scripts/ChipmunkRig.cs).
+MESHY_IDLES = {
+    "idle_a": "Meshy_AI_Startled_Chipmunk_20261222_animate.fbx",     # Meshy "Idle_02", 1.9 s
+    "idle_b": "Meshy_AI_Startled_Chipmunk_20261222_animate_1.fbx",   # Meshy "Idle_3", 10 s
+    "idle_c": "Meshy_AI_Startled_Chipmunk_20261222_animate_2.fbx",   # Meshy "Idle_11", 1.9 s
+    "idle_d": "Meshy_AI_Startled_Chipmunk_20261222_animate_3.fbx",   # Meshy "Idle_12", 6 s
+}
 WORK = Path("/tmp/lh_chipmunk")
 TEXTURE_SIZE = 1024
 
@@ -158,7 +168,7 @@ def arms(rig, left, right=None):
 
 # ---- animations -------------------------------------------------------------------------------------------
 # Godot loops any animation whose name ends in "_loop".
-#   idle_loop     3 s: breathing, a slow tail sway, an ear flick
+#   idle_a..d     the developer's Meshy idles (not looped: the game chains them in a random order)
 #   nervous_loop  1 s: arms pulled in, hunched, tail tucked, head trembling
 #   lose          1.5 s: the hit (head snaps back), then the head and arms flop forward and stay there
 
@@ -168,6 +178,7 @@ FPS = 24
 def key_pose(rig, frame):
     for pb in rig.pose.bones:
         pb.keyframe_insert("rotation_quaternion", frame=frame)
+    rig.pose.bones["Hips"].keyframe_insert("location", frame=frame)   # the Meshy idles move the hips
 
 
 def make_action(rig, name, keys):
@@ -183,19 +194,6 @@ def make_action(rig, name, keys):
     track.strips.new(name, int(keys[0][0]), action)
     rig.animation_data.action = None
     return action
-
-
-def breathe(amount, sway, ear=0.0):
-    def pose(rig):
-        standing_pose(rig)
-        turn(rig, "Spine2", "X", -2.5 * amount)
-        turn(rig, "Spine1", "X", 1.0 * amount)
-        turn(rig, "Head", "X", 2.0 * amount)
-        for i, bone in enumerate(TAIL[1:]):
-            turn(rig, bone, "Z", sway * (0.6 if i % 2 else 1.0))
-        if ear:
-            turn(rig, EARS[0][0], "X", ear)
-    return pose
 
 
 def nervous(tremble):
@@ -235,11 +233,56 @@ def hit(phase):
     return pose
 
 
+def read_meshy_animation(path):
+    """Samples a Meshy animation FBX (same skeleton as the base) at FPS. Returns (frames, hips_scale): one
+    {bone: (rotation, location)} per frame, local to each bone (so it carries over to our placed rig), with
+    the first frame repeated at the end so it loops; hips_scale converts its hips movement to our units."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=str(path))
+    new = [o for o in bpy.data.objects if o not in before]
+    src = next(o for o in new if o.type == "ARMATURE")
+    action = src.animation_data.action
+    start, end = action.frame_range
+    src_fps = bpy.context.scene.render.fps          # the import sets the scene to the file's rate (30)
+    seconds = (end - start) / src_fps
+    count = max(2, round(seconds * FPS))
+    frames = []
+    for k in range(count):
+        t = start + k * (end - start) / count
+        bpy.context.scene.frame_set(int(t), subframe=t - int(t))
+        frames.append({pb.name.replace("mixamorig:", ""): (pb.rotation_quaternion.copy(), pb.location.copy())
+                       for pb in src.pose.bones})
+    frames.append(frames[0])
+    hips_scale = src.data.bones["mixamorig:Hips"].length
+    for o in new:
+        bpy.data.objects.remove(o, do_unlink=True)
+    for a in [a for a in bpy.data.actions if a.users == 0]:
+        bpy.data.actions.remove(a)
+    bpy.context.scene.render.fps = FPS
+    return frames, hips_scale
+
+
+def meshy_pose(rig, sample, hips_scale):
+    """A Meshy frame on our rig, with the startled head brought level like standing_pose."""
+    def pose(rig=rig):
+        rest_pose(rig)
+        ratio = rig.data.bones["Hips"].length / hips_scale
+        for name, (rotation, location) in sample.items():
+            pb = rig.pose.bones.get(name)
+            if pb is None:
+                continue
+            pb.rotation_quaternion = rotation
+            if name == "Hips":
+                pb.location = location * ratio
+        turn(rig, "Neck", "X", HEAD_FORWARD * 0.4)
+        turn(rig, "Head", "X", HEAD_FORWARD * 0.6)
+    return pose
+
+
 def build_animations(rig):
-    make_action(rig, "idle_loop", [
-        (0, breathe(0.0, 0.0)), (18, breathe(1.0, 6.0)), (36, breathe(0.0, 0.0, ear=12)),
-        (40, breathe(0.0, 0.0)), (54, breathe(1.0, -6.0)), (72, breathe(0.0, 0.0)),
-    ])
+    for name, file in MESHY_IDLES.items():
+        frames, hips_scale = read_meshy_animation(IDLE_DIR / file)
+        make_action(rig, name, [(f, meshy_pose(rig, sample, hips_scale)) for f, sample in enumerate(frames)])
     make_action(rig, "nervous_loop", [(f, nervous(4.0 if f % 6 == 0 else -4.0)) for f in range(0, 25, 3)])
     make_action(rig, "lose", [(0, hit(0)), (2, hit(1)), (9, hit(1)), (26, hit(2)), (36, hit(2))])
     rest_pose(rig)
@@ -356,6 +399,34 @@ def preview():
     ])
 
 
+def play_frame(rig, action, frame):
+    """Poses the rig from one of its baked actions (previews)."""
+    def setup():
+        rig.animation_data.action = action
+        bpy.context.scene.frame_set(frame)
+    return setup
+
+
+def preview_idles():
+    """Each Meshy idle (one row each) at four moments."""
+    mesh, shell, rig = build_all()
+    shell.hide_render = True
+    cam, tgt = (0.7, -1.9, 0.6), (0, 0, 0.47)
+    for name in MESHY_IDLES:
+        action = bpy.data.actions[name]
+        last = int(action.frame_range[1])
+        render_views(WORK / f"idles_{name}.png", [
+            (f"{name}_{i}", play_frame(rig, action, last * i // 4), cam, tgt, 50) for i in range(4)
+        ], size=(300, 400))
+    from PIL import Image
+    rows = [Image.open(WORK / f"idles_{name}.png") for name in MESHY_IDLES]
+    sheet = Image.new("RGB", (rows[0].width, sum(r.height for r in rows)))
+    for i, row in enumerate(rows):
+        sheet.paste(row, (0, i * row.height))
+    sheet.save(WORK / "idles.png")
+    print("PREVIEW", WORK / "idles.png")
+
+
 def _arms_up(rig, left, right):
     aim(rig, "LeftArm", left)
     aim(rig, "RightArm", right)
@@ -453,4 +524,4 @@ def render_menu_art(out_dir=ROOT / "assets" / "ui" / "menu", samples=40):
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     what = sys.argv[1] if len(sys.argv) > 1 else "preview"
-    {"export": export, "preview": preview, "menu": render_menu_art}[what]()
+    {"export": export, "preview": preview, "idles": preview_idles, "menu": render_menu_art}[what]()
