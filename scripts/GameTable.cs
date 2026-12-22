@@ -14,6 +14,7 @@ public partial class GameTable : Node3D
     private ConfirmationDialog _quitDialog = null!;
     private Godot.Environment _environment = null!;
     private OmniLight3D _lamp = null!;
+    private readonly System.Collections.Generic.List<OmniLight3D> _shadowLights = new();
 
     /// <summary>Number of players for the first game. Set before adding to the tree.</summary>
     public int Players { get; set; } = 3;
@@ -26,66 +27,53 @@ public partial class GameTable : Node3D
 
     public override void _Ready()
     {
+        // The tavern's own environment and lights (TavernLayout, from Meshy's scene).
         _environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.16f, 0.1f, 0.06f),
+            BackgroundColor = TavernLayout.BackgroundColour,
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            // Warm wood-glow ambient: inside the tree bar.
-            AmbientLightColor = new Color(0.62f, 0.48f, 0.36f),
-            AmbientLightEnergy = 0.6f,
+            AmbientLightColor = TavernLayout.AmbientColour,
+            AmbientLightEnergy = TavernLayout.AmbientEnergy,
             AdjustmentEnabled = true, // for the Brightness setting
         };
         AddChild(new WorldEnvironment { Environment = _environment });
 
-        // Soft fill from the windows' side (no shadows, so the walls don't block it).
-        AddChild(new DirectionalLight3D
+        foreach (var light in TavernLayout.Lights)
         {
-            RotationDegrees = new Vector3(-60f, 30f, 0f),
-            LightEnergy = 0.3f,
-            LightColor = new Color(0.85f, 0.92f, 1f),
-        });
+            var omni = new OmniLight3D
+            {
+                Name = light.Name,
+                Position = light.Position,
+                LightColor = light.Colour,
+                LightEnergy = light.Energy,
+                OmniRange = light.Range,
+                ShadowEnabled = light.Shadow,
+            };
+            AddChild(omni);
+            if (light.Shadow)
+                _shadowLights.Add(omni);
+        }
 
-        // Main light over the table, just under the beam the turret hangs from (the turret casts no
-        // shadow, so the table stays lit; the beam is above the light, so it casts none either).
+        // The chandelier hangs north of the table, so add an unseen light over the table for the cards.
         _lamp = new OmniLight3D
         {
             Position = new Vector3(0f, 1.97f, 0f),
-            OmniRange = 5f,
-            LightEnergy = 1.7f,
-            LightColor = new Color(1f, 0.92f, 0.8f),
+            OmniRange = 4f,
+            LightEnergy = 1.3f,
+            LightColor = new Color(1f, 0.9f, 0.76f),
             ShadowEnabled = true,
         };
         AddChild(_lamp);
+        _shadowLights.Add(_lamp);
 
-        // The two lanterns hanging from the beam: warm, no shadows.
-        foreach (var position in AssetManifest.LanternLights)
-        {
-            AddChild(new OmniLight3D
-            {
-                Position = position,
-                OmniRange = 3f,
-                LightEnergy = 0.7f,
-                LightColor = new Color(1f, 0.78f, 0.45f),
-            });
-        }
-
-        // The tree bar. The beam and lanterns hang between the overhead camera and the table, so
-        // that view doesn't draw them.
-        var room = Placeholder.Spawn(AssetManifest.Room);
-        AddChild(room);
-        ToonStyle.Apply(room);
-        foreach (string name in AssetManifest.RoomOverheadHidden)
-        {
-            if (room.FindChild(name, true, false) is Node hanging)
-                SetRenderLayers(hanging, SeatedCamera.OverheadHiddenLayer);
-        }
+        // The tavern isn't cel-shaded: Meshy painted it in a cartoon style already.
+        AddChild(Placeholder.Spawn(AssetManifest.Room));
 
         // Table size is set from the player count chosen on the setup screen, and stays for this game.
         float tableScale = TableLayout.RadiusFor(Players) * 2f / TableLayout.AuthoredTableDiameter;
         var table = Placeholder.Spawn(AssetManifest.Table, scale: new Vector3(tableScale, 1f, tableScale));
         AddChild(table);
-        ToonStyle.Apply(table);
 
         var camera = new SeatedCamera();
         AddChild(camera);
@@ -118,7 +106,8 @@ public partial class GameTable : Node3D
     private void ApplySettings()
     {
         _environment.AdjustmentBrightness = GameSettings.Brightness;
-        _lamp.ShadowEnabled = GameSettings.Shadows != ShadowQuality.Off;
+        foreach (var light in _shadowLights)
+            light.ShadowEnabled = GameSettings.Shadows != ShadowQuality.Off;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -129,21 +118,6 @@ public partial class GameTable : Node3D
         GetViewport().SetInputAsHandled();
         GetTree().Paused = true;
         _quitDialog.PopupCentered();
-    }
-
-    /// <summary>
-    /// Puts every mesh under <paramref name="node"/> on the given render layers. Also turns off their
-    /// shadows: they hang right next to the main light, so their shadows would be huge.
-    /// </summary>
-    private static void SetRenderLayers(Node node, uint layers)
-    {
-        if (node is VisualInstance3D visual)
-            visual.Layers = layers;
-        if (node is GeometryInstance3D geometry)
-            geometry.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-
-        foreach (var child in node.GetChildren())
-            SetRenderLayers(child, layers);
     }
 
     public override void _ExitTree()

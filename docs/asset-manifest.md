@@ -34,16 +34,23 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 
 ## Environment
 
-**Made by:** Claude (`tools/blender/environment.py`, textures from `tools/textures/wood.py`, exported by
-`python3 tools/blender/export_assets.py environment`). The tree bar: inside a hollow tree, warm wood,
-cel-shaded in game (`ToonStyle`), outlines on the props. Glowing parts (bulbs, lanterns, window sky) are
-emissive and keep their glow. Previews: `docs/previews/tree_bar_seat.png`, `tree_bar_overview.png`.
+**The tavern** (ENV-ROOM, ENV-TABLE): **made by** the developer with **Meshy AI** (a complete Godot scene:
+room, embedded textures, lights, 24 reference cameras; source in `art-source/tavern/`, LFS). **Made
+game-ready by** Claude (`python3 tools/blender/tavern.py export`): reference cameras dropped, the five heavy
+props (stairs and balcony, fireplace, chandelier, bar, barrel) cut to 15% of their triangles, textures at
+most 1024 px JPEG, the whole room scaled by 0.84 so its table top is at the game's 0.75 m, with the table
+centre at the origin (you sit on the south side, +Z, looking at the fireplace). Its lights and environment
+go into `scripts/TavernLayout.cs` (generated; `GameTable` adds them plus one unseen light over the table).
+Not cel-shaded: Meshy's own cartoon painting. Preview: `docs/previews/tavern.png`.
+
+The older **tree bar** (`room.glb`, `table.glb`, `lamp.glb`; `tools/blender/environment.py`, made by Claude)
+is no longer used in game; the files stay. The mushroom stools still are.
 
 | ID | Path | Size | Notes | Status |
 |---|---|---|---|---|
-| ENV-ROOM | `assets/environment/room.glb` | Ø8.4 m, walls 3.3 m, cone ceiling to 5 m | Nodes: **Room** (plank floor, bulging tree walls, ceiling, round red/yellow rug, curved bar on the far side (-Z in game) with jars, bottles and mugs, barrels, "THE NUT HOUSE" sign, two knot-hole windows with sky, fairy lights, bracket mushrooms, round door behind your seat), **Beam** (branch across the ceiling, bottom at y = 2.05: the turret hangs from it) and **Lanterns** (two, at x = ±0.8, glow at y = 1.8; `GameTable` adds warm lights there). Beam and Lanterns are hidden in the overhead view and cast no shadows. ~40k tris, 4 embedded 512 px textures, 1.6 MB. | 🟨 |
-| ENV-TABLE | `assets/environment/table.glb` | Ø1.9, 0.75 high | Tree stump: bark sides flaring at the foot, growth rings on top (with a crack), seven roots. **Authored at Ø1.9 m, playing surface at y = 0.75**, origin at floor centre; scaled in X/Z only by player count (2p Ø1.3 … 6p Ø1.9, `TableLayout.RadiusFor`), roots stretch with it. ~4.4k tris. | 🟨 |
-| ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | **Not placed:** the turret hangs over the table centre and the room has lanterns. The main light is an OmniLight3D in `GameTable.cs` at y = 1.97, under the beam. | ⬜ |
+| ENV-ROOM | `assets/environment/tavern.glb` | ~10 × 10 m, ceiling to ~5 m | The tavern, everything but the table: plank floor, timber walls with leaded windows and a door, vaulted roof with trusses, stairs and a curved balcony, stone fireplace with a chipmunk crest, bar counter and back bar, acorn barrel, acorn pennants, wall lanterns, the red rug, and the wagon-wheel chandelier (north of the table; the turret hangs under its hub). ~240k tris, 1024 px JPEG textures, 16 MB. | 🟨 |
+| ENV-TABLE | `assets/environment/tavern_table.glb` | Ø1.9, 0.75 high | The tavern's round oak table on its own. **Authored at Ø1.9 m, playing surface at y = 0.75** (Meshy's 2.47 m table squeezed to fit), origin at floor centre; scaled in X/Z only by player count (2p Ø1.3 … 6p Ø1.9, `TableLayout.RadiusFor`). | 🟨 |
+| ENV-LAMP | `assets/environment/lamp.glb` | 0.35 × 0.25 × 0.35 | **Not placed:** the tavern has its chandelier and lanterns. The table light is an unseen OmniLight3D in `GameTable.cs` at y = 1.97. | ⬜ |
 | PROP-CHAIR | `assets/environment/chair.glb` | 0.45 × 0.9 × 0.45 | Your seat, 0.4 m beyond the table edge: the mushroom stool for now. Origin at floor centre, front +Z. | 🟨 |
 | PROP-STOOL | `assets/environment/stool.glb` | Ø0.48, 0.45 high | Mushroom stool (cream stem, red cap, white spots) under each chipmunk, cap top at 0.45 m (`TableLayout.StoolHeight`). Origin at floor centre. | 🟨 |
 
@@ -51,7 +58,7 @@ emissive and keep their glow. Previews: `docs/previews/tree_bar_seat.png`, `tree
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| PROP-TURRET | `assets/props/turret.glb` | own placeholder in `Turret.cs` | **Made by:** Claude (`tools/blender/turret.py`, exported by `export_assets.py`). Original realistic sentry turret hanging over the table centre; origin at the ceiling point, hung at y = 2.05 (`TableLayout.TurretMount`). Exported at 0.6 scale (`TURRET_SCALE`, on the root node): ~0.41 m tall, ~0.25 m wide. Nodes: `TurretMount` > `TurretSwivel` (yaws) > `TurretGun` (pitches; pivot 0.28 m below the origin, barrel along +Z, muzzle ~0.43 m from the pivot). Realistic materials, no outline, no cel shading. ~11.7k tris. Hidden from the overhead view; casts no shadow. | 🟨 |
+| PROP-TURRET | `assets/props/turret.glb` | own placeholder in `Turret.cs` | **Made by:** Claude (`tools/blender/turret.py`, exported by `export_assets.py`). Original realistic sentry turret; origin at the hanging point, hung under the tavern chandelier's hub, about 3.5 m up and 1.9 m past the table centre (`TavernLayout.TurretMount`). Exported at 0.6 scale (`TURRET_SCALE`, on the root node): ~0.41 m tall, ~0.25 m wide. Nodes: `TurretMount` > `TurretSwivel` (yaws) > `TurretGun` (pitches; pivot 0.28 m below the origin, barrel along +Z, muzzle ~0.43 m from the pivot). Realistic materials, no outline, no cel shading. ~11.7k tris. Hidden from the overhead view; casts no shadow. | 🟨 |
 | VFX-MUZZLE-FLASH | (light, in code) | n/a | Orange OmniLight3D flash at the muzzle + recoil, in `Turret.Fire`. | 🟨 |
 | VFX-SPLASH | (particles, in code) | n/a | Cartoon red blobs from the loser's face (`Gore.Splash`). | 🟨 |
 
@@ -165,8 +172,9 @@ The store-page note is written from this list.
   code-built chipmunks (`assets/characters/chipmunk_<variant>.glb`, not used in game now) and the ceiling
   turret (`assets/props/turret.glb`).
 - Textures: the old chipmunks' face textures (mouths, eyes, blush) in `assets/characters/textures/` (not used in game now).
-- Environment: the tree bar room (incl. its wood, rug and sign), the stump table and the mushroom
-  stools (`assets/environment/`).
+- Environment: the tavern (`assets/environment/tavern.glb`, `tavern_table.glb`): generated by the developer
+  with Meshy AI, optimised and scaled by Claude. The mushroom stools by Claude. Also the older tree bar room
+  and stump table by Claude (not used in game now).
 - Card art: all number and power faces, the back and the hidden face (`assets/cards/`).
 - UI art: the screen splatter (`assets/ui/splatter.png`), the main-menu logo and the posed chipmunk
   images (`assets/ui/menu/`). (The menu's sky, clouds, rays and buttons are drawn by code, and the font
