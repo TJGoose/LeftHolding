@@ -62,7 +62,7 @@ kept in the repo but no longer used in game.
 
 | ID | Path | Placeholder size | Notes | Status |
 |---|---|---|---|---|
-| CHAR-CHIPMUNK | `assets/characters/chipmunk.glb` | ~0.45 × 0.91 × 0.4 | **Model, textures, rig and skin made by:** the developer with **Meshy AI** (Pro plan: privately owned, no attribution needed; AI-generated): the startled low-poly in its A-pose, rigged and skinned by Meshy (Mixamo-style skeleton, 39 bones incl. collarbones, ears and tail). Sources in `art-source/` (not committed: LFS). **Animations, outline and assembly made by:** Claude (`tools/blender/meshy_chipmunk.py export`). The A-pose keeps Meshy's own shoulders and neck with the arms down. Bones renamed without `mixamorig:`. One face for now: the startled expression as Meshy made it (no face morphs; `ChipmunkFace` is a placeholder). Animations (`ChipmunkRig`): `idle_loop`, `nervous_loop`, `lose` (head snaps back, then flops forward; the game also tips the body 15° so the face lands on the table edge). Standing: arms lowered from the A-pose and the head brought level (the sculpt looks up). Outline: a flipped shell with the same skin. Embedded: Meshy's colour + normal maps at 1024 px (JPEG). ~5.2k vertices; 0.9 MB. | 🟨 |
+| CHAR-CHIPMUNK | `assets/characters/chipmunk.glb` | ~0.45 × 0.91 × 0.4 | **Model, textures, rig and skin made by:** the developer with **Meshy AI** (Pro plan: privately owned, no attribution needed; AI-generated): the startled low-poly in its A-pose, rigged and skinned by Meshy (Mixamo-style skeleton, 39 bones incl. collarbones, ears and tail). Sources in `art-source/` (not committed: LFS). **Idle animations made by:** the developer with **Meshy AI** (four idles, `art-source/chipmunk_idles/`), retargeted by Claude. **Other animations, outline and assembly made by:** Claude (`tools/blender/meshy_chipmunk.py export`). The A-pose keeps Meshy's own shoulders and neck with the arms down. Bones renamed without `mixamorig:`. One face for now: the startled expression as Meshy made it (no face morphs; `ChipmunkFace` is a placeholder). Animations (`ChipmunkRig`): `idle_a`..`idle_d` (Meshy's idles, 1.9–10 s, head brought level; played one after another in a random order), `nervous_loop`, `lose` (head snaps back, then flops forward; the game also tips the body 15° so the face lands on the table edge). Standing: arms lowered from the A-pose and the head brought level (the sculpt looks up). Outline: a flipped shell with the same skin. Embedded: Meshy's colour + normal maps at 1024 px (JPEG). ~5.2k vertices; 1.2 MB. | 🟨 |
 | CHAR-CHIPMUNK-CHESTNUT | `assets/characters/chipmunk_chestnut.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude (`tools/blender/chipmunk.py`). Seat 1. Acorn cap. | 🟨 |
 | CHAR-CHIPMUNK-HONEY | `assets/characters/chipmunk_honey.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 2. Red neckerchief. | 🟨 |
 | CHAR-CHIPMUNK-COCOA | `assets/characters/chipmunk_cocoa.glb` | 0.45 × 1.0 × 0.4 | **Made by:** Claude. Seat 3. Round glasses. | 🟨 |
@@ -82,7 +82,7 @@ Animations needed for the chipmunks later (names matter, code will call them):
 
 | Animation | When |
 |---|---|
-| `idle` | Default loop |
+| `idle_a`..`idle_d` | Idling (done: Meshy idles, chained in a random order) |
 | `think` | Bot's turn, before acting |
 | `play_card` | Plays from hand onto pile |
 | `flip_card` | Blind face-down flip |
@@ -161,7 +161,7 @@ was made by Claude (an AI) from the developer's direction, using scripts in `too
 The store-page note is written from this list.
 
 - 3D models: the chipmunk (`assets/characters/chipmunk.glb`): generated, textured, rigged and skinned by
-  the developer with Meshy AI; animations and outline by Claude. Also the older
+  the developer with Meshy AI, including its four idle animations; the other animations and the outline by Claude. Also the older
   code-built chipmunks (`assets/characters/chipmunk_<variant>.glb`, not used in game now) and the ceiling
   turret (`assets/props/turret.glb`).
 - Textures: the old chipmunks' face textures (mouths, eyes, blush) in `assets/characters/textures/` (not used in game now).
