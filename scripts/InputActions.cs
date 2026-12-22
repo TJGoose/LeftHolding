@@ -16,6 +16,9 @@ public static class InputActions
     /// <summary>Switch between the seated and overhead views. Default: Tab.</summary>
     public const string ToggleOverhead = "toggle_overhead";
 
+    /// <summary>Developer tool: the free-look admin camera above the table. F2, not shown in Settings.</summary>
+    public const string ToggleAdminCamera = "toggle_admin_camera";
+
     public sealed record Binding(string Action, string Label, Key DefaultKey);
 
     /// <summary>Actions shown on the Settings screen, in display order.</summary>
@@ -34,6 +37,12 @@ public static class InputActions
 
             InputMap.AddAction(binding.Action);
             SetKey(binding.Action, binding.DefaultKey);
+        }
+
+        if (!InputMap.HasAction(ToggleAdminCamera))
+        {
+            InputMap.AddAction(ToggleAdminCamera);
+            SetKey(ToggleAdminCamera, Key.F2);
         }
     }
 
