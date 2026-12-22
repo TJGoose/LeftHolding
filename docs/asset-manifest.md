@@ -36,8 +36,8 @@ Status key: ⬜ placeholder · 🟨 in progress · ✅ final
 
 **The tavern** (ENV-ROOM, ENV-TABLE): **made by** the developer with **Meshy AI** (a complete Godot scene:
 room, embedded textures, lights, 24 reference cameras; source in `art-source/tavern/`, LFS). **Made
-game-ready by** Claude (`python3 tools/blender/tavern.py export`): reference cameras dropped, the five heavy
-props (stairs and balcony, fireplace, chandelier, bar, barrel) cut to 15% of their triangles, textures at
+game-ready by** Claude (`python3 tools/blender/tavern.py export`): reference cameras dropped, the four heavy
+props (fireplace, chandelier, bar, barrel) cut to 15% of their triangles, textures at
 most 1024 px JPEG, the whole room scaled by 0.84 so its table top is at the game's 0.75 m, with the table
 centre at the origin (you sit on the south side, +Z, looking at the fireplace). Its lights and environment
 go into `scripts/TavernLayout.cs` (generated; `GameTable` adds them plus one unseen light over the table).

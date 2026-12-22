@@ -8,7 +8,7 @@ Source: art-source/tavern/tavern.glb + tavern.tscn (Meshy's Godot export: the ro
 24 reference cameras; the .tscn holds its lights and environment).
 
   - Drops the 24 seated reference cameras (the game spaces 2-6 seats evenly itself).
-  - Cuts the five heavy Meshy props (stairs, fireplace, chandelier, bar, barrel) to DECIMATE of their
+  - Cuts the four heavy Meshy props (fireplace, chandelier, bar, barrel) to DECIMATE of their
     triangles, and shrinks every texture to at most TEXTURE_SIZE as JPEG.
   - Scales the room by SCALE so its table top lands on the game's (0.75 m), with the table centre at the
     origin. Seat 0 (you) is on the south side (+Z), looking north at the fireplace, like Meshy's "01 South".
@@ -41,7 +41,7 @@ WORK = Path("/tmp/lh_tavern")
 
 TABLE_NAME = "Circular oak table · 2.47 m diameter"
 CHANDELIER = "FBX · Wagon-wheel chandelier"
-HEAVY = ("FBX · Stair & curved balcony", "FBX · Stone fireplace & crest", CHANDELIER,
+HEAVY = ("FBX · Stone fireplace & crest", CHANDELIER,
          "FBX · Bar counter", "FBX · Acorn barrel")
 DECIMATE = 0.15
 TEXTURE_SIZE = 1024
