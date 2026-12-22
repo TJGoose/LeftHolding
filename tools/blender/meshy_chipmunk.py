@@ -2,7 +2,7 @@
 
 Run from the repo root (needs bpy, pillow):
 
-    python3 tools/blender/meshy_chipmunk.py [export|preview|idles|menu]
+    python3 tools/blender/meshy_chipmunk.py [export|preview|idles|face|menu]
 
   - The startled low-poly in its A-pose, rigged and skinned by Meshy (art-source/chipmunk_rigged/), with its
     own colour and normal maps (art-source/chipmunk_startled/). The A-pose keeps Meshy's own sculpted
@@ -64,13 +64,81 @@ def import_base():
     return mesh, rig
 
 
-def shrink(src, size=TEXTURE_SIZE):
-    """A copy of a source texture at game size (the exported .glb embeds it)."""
+# The eye whites in Meshy's colour map (centre, radii in source pixels). Meshy baked grey shading into them;
+# whiten_eyes paints them white.
+EYE_WHITES = (((605, 355), (110, 95)), ((262, 1860), (110, 100)))
+
+
+import functools  # noqa: E402
+
+
+@functools.lru_cache(maxsize=1)
+def eye_masks():
+    """(whites, eyeballs) per texel of Meshy's colour map: whites 0..1 soft edged, eyeballs (whites + irises)
+    as booleans. Whites: grey of Meshy's colour map: the whites of the eyes (soft edged). Grey (unsaturated, not
+    dark) patches inside each eye: the big patches that are the whites themselves, then smaller grey specks
+    right next to them, but never inside the iris (the hull of the big dark patch, which has its own grey
+    highlights)."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(COLOUR_TEX).convert("RGB")).astype(np.float32)
+    region = np.zeros(a.shape[:2], np.uint8)
+    for centre, radii in EYE_WHITES:
+        cv2.ellipse(region, centre, radii, 0, 0, 360, 255, -1)
+    inside = region > 0
+    hi, lo = a.max(2), a.min(2)
+
+    def components(mask, min_area):
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+        return [labels == i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] > min_area]
+
+    whites = np.zeros(a.shape[:2], np.uint8)
+    for patch in components(((hi - lo) < 28) & (lo > 38) & inside, 1000):
+        whites[patch] = 1
+    iris = np.zeros(a.shape[:2], np.uint8)
+    for patch in components((hi < 110) & inside, 1500):
+        cv2.fillConvexPoly(iris, cv2.convexHull(cv2.findNonZero(patch.astype(np.uint8))), 1)
+    eyeballs = (iris > 0).copy()
+    iris = cv2.dilate(iris, np.ones((5, 5), np.uint8))
+    near = cv2.dilate(whites, np.ones((25, 25), np.uint8)) > 0
+    whites[((hi - lo) < 40) & (lo > 38) & inside & near & (iris == 0)] = 1
+    soft = cv2.GaussianBlur(cv2.dilate(whites, np.ones((3, 3), np.uint8)).astype(np.float32), (5, 5), 0)
+    return soft, eyeballs | (soft > 0.5)
+
+
+def eye_white_mask():
+    return eye_masks()[0]
+
+
+def whiten_eyes(image):
+    """The eye whites painted white (Meshy baked grey shading into them)."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(image.convert("RGB")).astype(np.float32)
+    a += (255.0 - a) * eye_white_mask()[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def flatten_eye_normals(image):
+    """The eye whites flat in the normal map too, so lighting doesn't shade their edges grey again."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(image.convert("RGB")).astype(np.float32)
+    a += (np.array([128.0, 128.0, 255.0]) - a) * eye_white_mask()[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def shrink(src, size=TEXTURE_SIZE, fix=None):
+    """A copy of a source texture at game size (the exported .glb embeds it), optionally fixed first."""
     from PIL import Image
     WORK.mkdir(parents=True, exist_ok=True)
-    out = WORK / f"{Path(src).stem}_{size}.png"
+    out = WORK / f"{Path(src).stem}_{size}{'_' + fix.__name__ if fix else ''}.png"
     if not out.exists():
-        Image.open(src).convert("RGB").resize((size, size), Image.LANCZOS).save(out)
+        image = Image.open(src).convert("RGB")
+        if fix:
+            image = fix(image)
+        image.resize((size, size), Image.LANCZOS).save(out)
     return out
 
 
@@ -81,10 +149,10 @@ def chipmunk_material():
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = nodes["Principled BSDF"]
     colour = nodes.new("ShaderNodeTexImage")
-    colour.image = bpy.data.images.load(str(shrink(COLOUR_TEX)))
+    colour.image = bpy.data.images.load(str(shrink(COLOUR_TEX, fix=whiten_eyes)))
     links.new(colour.outputs["Color"], bsdf.inputs["Base Color"])
     normal_tex = nodes.new("ShaderNodeTexImage")
-    normal_tex.image = bpy.data.images.load(str(shrink(NORMAL_TEX)))
+    normal_tex.image = bpy.data.images.load(str(shrink(NORMAL_TEX, fix=flatten_eye_normals)))
     normal_tex.image.colorspace_settings.name = "Non-Color"
     normal = nodes.new("ShaderNodeNormalMap")
     links.new(normal_tex.outputs["Color"], normal.inputs["Color"])
@@ -92,6 +160,36 @@ def chipmunk_material():
     bsdf.inputs["Roughness"].default_value = 0.85
     bsdf.inputs["Metallic"].default_value = 0.0
     return mat
+
+
+def eye_material(fur):
+    """The eyeballs: the same textures, but self-lit (emission = the colour map), so the whites stay white
+    in any light. The game's ToonStyle leaves emissive materials as they are."""
+    mat = fur.copy()
+    mat.name = "chipmunk_eyes"
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes["Principled BSDF"]
+    colour = next(n for n in nodes if n.type == "TEX_IMAGE" and n.image.colorspace_settings.name != "Non-Color")
+    links.new(colour.outputs["Color"], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    return mat
+
+
+def assign_eyes(mesh):
+    """Faces whose UVs sit on an eyeball get the eye material."""
+    import numpy as np
+    eyeballs = eye_masks()[1]
+    h, w = eyeballs.shape
+    uv = mesh.data.uv_layers.active.data
+    count = 0
+    for poly in mesh.data.polygons:
+        u = sum(uv[i].uv.x for i in poly.loop_indices) / poly.loop_total
+        v = sum(uv[i].uv.y for i in poly.loop_indices) / poly.loop_total
+        x, y = int(np.clip(u * w, 0, w - 1)), int(np.clip((1 - v) * h, 0, h - 1))
+        if eyeballs[y, x]:
+            poly.material_index = 1
+            count += 1
+    print(f"EYE FACES {count}")
 
 
 # ---- placing: origin between the feet, metres -------------------------------------------------------------
@@ -320,7 +418,10 @@ def add_outline_shell(mesh):
 def build_all():
     mesh, rig = import_base()
     mesh.data.materials.clear()
-    mesh.data.materials.append(chipmunk_material())
+    fur = chipmunk_material()
+    mesh.data.materials.append(fur)
+    mesh.data.materials.append(eye_material(fur))
+    assign_eyes(mesh)
     place(mesh, rig)
     for poly in mesh.data.polygons:
         poly.use_smooth = True
@@ -397,6 +498,19 @@ def preview():
         ("hit", lambda: hit(1)(rig), (1.2, -2.0, 0.6), tgt, 40),
         ("flop", lambda: hit(2)(rig), (1.6, -1.6, 0.6), tgt, 40),
     ])
+
+
+def preview_face():
+    """Face close-ups (front, three-quarter) to check the eye whites."""
+    mesh, shell, rig = build_all()
+    shell.hide_render = True
+    tgt = (0, 0, 0.63)
+    render_views(WORK / "face.png", [
+        ("front", lambda: standing_pose(rig), (0, -0.9, 0.68), tgt, 60),
+        ("three-quarter", lambda: standing_pose(rig), (0.55, -0.7, 0.7), tgt, 60),
+        ("eyes", lambda: standing_pose(rig), (0, -0.75, 0.68), (0, 0, 0.665), 62),
+    ], samples=24, size=(480, 400))
+    print("PREVIEW", WORK / "face.png")
 
 
 def play_frame(rig, action, frame):
@@ -524,4 +638,4 @@ def render_menu_art(out_dir=ROOT / "assets" / "ui" / "menu", samples=40):
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     what = sys.argv[1] if len(sys.argv) > 1 else "preview"
-    {"export": export, "preview": preview, "idles": preview_idles, "menu": render_menu_art}[what]()
+    {"export": export, "preview": preview, "idles": preview_idles, "face": preview_face, "menu": render_menu_art}[what]()
