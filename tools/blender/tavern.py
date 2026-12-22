@@ -307,7 +307,7 @@ def preview(glbs=(OUT_ROOM, OUT_TABLE), out=WORK / "tavern_game.png", tag="game"
     shots = [
         ("seat", (0, 1.25, 1.2), (0, 0.55, -1.5), 24),          # your seat (game: z +1.2, eye 1.22)
         ("room", (3.2, 2.5, 2.8), (-1.0, 1.0, -1.6), 16),
-        ("fireplace", (0.2, 1.3, 1.4), (1.55, 1.0, 3.9), 34),          # behind your seat (south wall)
+        ("fireplace", (0.4, 1.5, 0.9), (1.55, 1.7, 3.9), 22),          # behind your seat (south wall), portrait above
         ("chandelier", (1.0, 2.0, 0.2), (0.0, 3.2, -1.9), 26),
     ]
     images = []

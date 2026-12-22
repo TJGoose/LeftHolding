@@ -13,19 +13,12 @@ public static class TavernLayout
 
     public static readonly Light[] Lights =
     {
-        new("Wall lantern 3_4_11_8 glow", new Vector3(-1.856f, 1.692f, -5.090f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 5_7_11_8 glow", new Vector3(0.042f, 1.718f, -5.073f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 8_8_11_8 glow", new Vector3(2.662f, 1.709f, -5.098f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 11_8_6_7 glow", new Vector3(4.636f, 1.760f, -1.344f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 11_8_11_0 glow", new Vector3(4.636f, 1.743f, -4.938f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 0_2_7_2 glow", new Vector3(-4.048f, 1.751f, -1.747f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 0_2_2_9 glow", new Vector3(-4.048f, 1.718f, 1.890f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 3_0_0_2 glow", new Vector3(-2.226f, 1.743f, 3.586f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 8_8_0_2 glow", new Vector3(2.646f, 1.743f, 3.586f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 0_2_9_0 glow", new Vector3(-4.048f, 3.792f, -3.754f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 11_8_8_1 glow", new Vector3(4.628f, 3.935f, -2.520f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 8_9_11_8 glow", new Vector3(2.713f, 3.800f, -5.064f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 6_0_0_2 glow", new Vector3(0.689f, 3.784f, 3.586f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
+        new("Wall lantern 3_4_11_8 glow", new Vector3(-1.831f, 1.692f, -5.090f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
+        new("Wall lantern 5_7_11_8 glow", new Vector3(-0.101f, 1.718f, -5.073f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
+        new("Wall lantern 11_8_11_0 glow", new Vector3(4.636f, 1.743f, -2.016f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
+        new("Wall lantern 0_2_7_2 glow", new Vector3(-4.048f, 1.751f, -2.016f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
+        new("Wall lantern 0_2_2_9 glow", new Vector3(-4.048f, 1.718f, 3.024f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
+        new("Wall lantern 3_0_0_2 glow", new Vector3(-3.485f, 1.743f, 3.586f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
         new("Chandelier practical 1", new Vector3(0.000f, 3.511f, -1.915f), new Color(1.000f, 0.610f, 0.250f), 2.00f, 6.30f, true),
         new("Fireplace ember bounce", new Vector3(1.545f, 0.689f, 3.141f), new Color(1.000f, 0.430f, 0.120f), 1.35f, 3.44f, true),
         new("Bar warmer", new Vector3(3.359f, 2.461f, -3.746f), new Color(1.000f, 0.660f, 0.320f), 1.00f, 3.53f, false),
@@ -36,6 +29,10 @@ public static class TavernLayout
         new("Cool window lift 5", new Vector3(3.511f, 4.006f, 3.796f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
         new("High soft fill", new Vector3(0.294f, 5.980f, -0.756f), new Color(1.000f, 0.740f, 0.490f), 0.65f, 7.56f, true),
         new("Low soft eye bounce", new Vector3(0.462f, 2.478f, 2.268f), new Color(1.000f, 0.690f, 0.460f), 0.50f, 4.70f, false),
+        new("Soft bounce _ Northwest", new Vector3(-2.730f, 3.267f, -3.821f), new Color(1.000f, 0.720f, 0.480f), 0.68f, 4.37f, false),
+        new("Soft bounce _ Bar", new Vector3(2.940f, 2.973f, -3.124f), new Color(1.000f, 0.780f, 0.570f), 0.68f, 4.37f, false),
+        new("Soft bounce _ Southeast", new Vector3(3.317f, 3.317f, 2.310f), new Color(1.000f, 0.720f, 0.510f), 0.68f, 4.37f, false),
+        new("Soft bounce _ Southwest", new Vector3(-2.436f, 3.242f, 1.554f), new Color(1.000f, 0.770f, 0.570f), 0.68f, 4.37f, false),
     };
 
     public static readonly Color BackgroundColour = new Color(0.035f, 0.028f, 0.024f);
