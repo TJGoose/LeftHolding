@@ -304,6 +304,9 @@ FURNITURE = [
     # North-west corner (by the door, under the top of the stairs): a corner banquette, long side along the
     # west wall, with a round table in the corner and the oak table along the long side, and chairs.
     (CORNER, -4.0, -4.9, 0, "northwest"),
+    # Extended under the stair landing with one straight piece (to where the stair flight starts, z -1.1:
+    # room for one 1.52 m piece, not two).
+    (BENCH, -4.4, -2.35, 90, "west"),
     (ROUND, *NW_ROUND, 0, None),
     (CHAIR, -2.75, -4.85, ("at", *NW_ROUND, 8), None),
     (OAK, *NW_OAK, 90, None),
@@ -313,6 +316,7 @@ FURNITURE = [
     # piece, a round table at each, and a chair.
     (CORNER, 4.2, 3.2, 0, "southeast"),
     (BENCH, 4.9, 0.85, -90, "east"),
+    (BENCH, 4.9, -0.67, -90, "east"),
     (ROUND, *SE, 0, None),
     (CHAIR, 3.3, 2.3, ("at", *SE, 12), None),
     (ROUND, *EAST, 0, None),
