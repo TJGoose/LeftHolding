@@ -25,6 +25,7 @@ What this does, and nothing more (the model, skin, face and those three animatio
 Output: assets/characters/chipmunk.glb. Blender axes: Z up, front -Y (glTF/Godot: Y up, front +Z).
 """
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -478,8 +479,39 @@ def bake_vertex_colours():
         print("BAKED", o.name)
 
 
+# The two incisors lean apart a little at the bottom on the model; in the developer's original art their tips
+# come together slightly. Each tooth is turned about the middle of its top edge (where it meets the lip) so its
+# tip moves towards the other tooth, in every shape key (the teeth only show in OpenGrin and Worried).
+TEETH_CONVERGE_DEGREES = float(os.environ.get("LH_TEETH_DEGREES", "7"))
+
+
+def converge_teeth(degrees=TEETH_CONVERGE_DEGREES):
+    from mathutils import Matrix
+    teeth = [bpy.data.objects["Incisor L"], bpy.data.objects["Incisor R"]]
+    middle = sum(((t.matrix_world @ v.co).x for t in teeth for v in t.data.vertices), 0.0) / \
+        sum(len(t.data.vertices) for t in teeth)
+    for tooth in teeth:
+        world, inverse = tooth.matrix_world, tooth.matrix_world.inverted()
+        for key in tooth.data.shape_keys.key_blocks:
+            points = [world @ d.co for d in key.data]
+            top = max(p.z for p in points)
+            height = top - min(p.z for p in points)
+            upper = [p for p in points if p.z > top - height * 0.15]
+            pivot = sum(upper, upper[0] * 0) / len(upper)
+            # Blender: -Y is the front. Turning about Y moves the tip (below the pivot) sideways; pick the sign
+            # that moves it towards the middle.
+            side = 1 if pivot.x < middle else -1
+            turn = (Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(-degrees * side), 4, "Y") @
+                    Matrix.Translation(-pivot))
+            for d, p in zip(key.data, points):
+                d.co = inverse @ (turn @ p)
+        tooth.data.vertices.foreach_set("co", [c for d in tooth.data.shape_keys.key_blocks[0].data for c in d.co])
+        tooth.data.update()
+
+
 def build():
     rig = load()
+    converge_teeth()
     inside = trim_eye_borders()
     fit_eyes(inside)
     bake_vertex_colours()
@@ -612,6 +644,25 @@ def preview_head(out=WORK / "head.png"):
     print("PREVIEW", out)
 
 
+def preview_mouth(out=WORK / "mouth.png"):
+    """Close-up of the open grin (OpenGrin at 1), the one face that shows the teeth."""
+    rig = build()
+    bpy.data.objects["ChipmunkOutline"].hide_render = True
+    for track in rig.animation_data.nla_tracks:
+        track.mute = True
+    rig.animation_data.action = bpy.data.actions["Idle_Breathe"]
+    bpy.context.scene.frame_set(1)
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.data.shape_keys and "OpenGrin" in o.data.shape_keys.key_blocks:
+            o.data.shape_keys.key_blocks["OpenGrin"].value = 1.0
+    WORK.mkdir(parents=True, exist_ok=True)
+    common.add_sun((55, 0, -35), energy=3.0)
+    common.setup_render(480, 480, samples=16)
+    common.add_camera((0.008, -0.6, 0.66), (0.008, -0.3, 0.64), lens=90)
+    common.render(out)
+    print("PREVIEW", out)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "preview"
-    {"export": export, "preview": preview, "front": preview_front, "head": preview_head}[what]()
+    {"export": export, "preview": preview, "front": preview_front, "head": preview_head, "mouth": preview_mouth}[what]()
