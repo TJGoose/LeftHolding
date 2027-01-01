@@ -103,8 +103,10 @@ scripts/                  Godot (presentation)
   CardView.cs             Card: rounded slab built in code, face/back art (assets/cards/), selected/playable rim
   Turret.cs               Ceiling turret: swivels to the current player (servo + clicks), fires at the end
   ToonStyle.cs, Gore.cs   Cel shading/outlines for chipmunks and the bar; red splash
-  ChipmunkFace.cs         Expressions: placeholder for now (one startled face); the game's calls stay in place
-  ChipmunkRig.cs          Chipmunk animations: Meshy idles idle_a..d chained at random, nervous_loop, lose
+  ChipmunkFace.cs         Expressions from the v5 face morphs: Happy (default), Grin (turret moved off), Worried
+                          (picked up / watching a shot), Dead; ChipmunkBlinker.cs blinks now and then
+  ChipmunkRig.cs          Chipmunk animations: Idle_Breathe/Idle_Alert chained at random, Play_Card (bots playing
+                          cards), nervous_loop, lose
   Hud.cs, PowerPopup.cs, EventText.cs   HUD, buttons under the hand, power-card popups, log text
   SeatedCamera.cs         Seated view (right-drag look), Tab overhead view, F2 admin free-look above the table
                           (dev tool: right-drag 360, wheel for height; not in Settings), shake
@@ -112,7 +114,9 @@ scripts/                  Godot (presentation)
   Placeholder.cs, AssetManifest.cs      Grey placeholders that swap for real assets by path
 docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, who made it, Steam AI disclosure
 docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original designs)
-tools/blender/            Blender Python: meshy_chipmunk.py (the game chipmunk: the developer's Meshy model and
+tools/blender/            Blender Python: chipmunk_v5.py (the game chipmunk: the developer's v5 model; drops the card
+                          prop, origin to the feet, outline, adds nervous_loop + lose; export|preview|front),
+                          meshy_chipmunk.py (the previous chipmunk: the developer's Meshy model and
                           Meshy's rig; animations, outline, menu poses; export|preview|idles|menu),
                           tavern.py (the developer's Meshy tavern: decimate, shrink textures, scale, split the
                           table, write TavernLayout.cs; export|preview), chipmunk.py (old code-built chipmunks),
@@ -142,8 +146,8 @@ the deck proposal and the Python balancing sim.
   The table never resizes during a match.
 - The table sits in the tavern (Meshy's room, scaled so its table top is at 0.75 m); the table itself still
   scales with the player count. The turret hangs under the chandelier, past the far side of the table.
-- The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks; the chipmunks keep
-  their startled face for now; nervous animation while targeted) and at each round's end turns on the loser and fires (opponent: red splash,
+- The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks; nervous animation
+  while targeted; a relieved grin when it moves off) and at each round's end turns on the loser and fires (opponent: red splash,
   head snaps back then slumps onto the table edge for the rest of the match, blood decal on the table;
   you: screen splatter, then you watch the bots play it out).
 

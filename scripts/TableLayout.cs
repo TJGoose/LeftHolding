@@ -107,9 +107,9 @@ public sealed class TableLayout
 
     /// <summary>
     /// A chipmunk's face, in its own frame (origin between its feet, +Z toward the table):
-    /// the nose is ~0.6 m up and ~0.23 m forward (measured on the rigged model, standing).
+    /// the nose is ~0.68 m up and ~0.24 m forward (measured on the v5 model, idling).
     /// </summary>
-    public static readonly Vector3 ChipmunkFaceSpot = new(0f, 0.6f, 0.23f);
+    public static readonly Vector3 ChipmunkFaceSpot = new(0f, 0.66f, 0.22f);
 
     /// <summary>
     /// How far a shot chipmunk tips forward from its feet: with its "lose" animation (head and arms

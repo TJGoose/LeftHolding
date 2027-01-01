@@ -3,12 +3,15 @@ using Godot;
 namespace LeftHolding.Game;
 
 /// <summary>
-/// Plays the chipmunk's body animations (from assets/characters/chipmunk.glb, made by
-/// tools/blender/meshy_chipmunk.py):
+/// Plays the chipmunk's body animations (assets/characters/chipmunk.glb, made by
+/// tools/blender/chipmunk_v5.py from the developer's v5 model):
 ///
-///   idle_a..idle_d  the developer's Meshy idles; while idling, a chipmunk plays them one after another in a
-///                   random order (never the same one twice in a row), so the table doesn't move in step
-///   nervous_loop    while the turret is on it: hunched, arms in, tail tucked, head trembling
+///   Idle_Breathe, Idle_Alert  the developer's idles (4 s, 5.2 s); while idling, a chipmunk plays them one
+///                   after another in a random order (never the same twice running, so the table doesn't
+///                   move in step); both start and end in the same stance
+///   Play_Card       the developer's: reaches forward and puts a card down (release at ~2 s of 3 s); then
+///                   back to idling
+///   nervous_loop    while the turret is on it: hunched, paws up, tail tucked, head trembling
 ///   lose            shot: the head snaps back, then the head and arms flop forward and stay
 ///
 /// Models without an AnimationPlayer (the old chipmunks) are left alone: every method just returns false.
@@ -19,8 +22,12 @@ public static class ChipmunkRig
     public const string Idle = "idle";
     public const string Nervous = "nervous_loop";
     public const string Lose = "lose";
+    public const string PlayCard = "Play_Card";
 
-    public static readonly string[] Idles = { "idle_a", "idle_b", "idle_c", "idle_d" };
+    /// <summary>When the card leaves the paw in <see cref="PlayCard"/>, at normal speed.</summary>
+    public const double PlayCardReleaseSeconds = 2.0;
+
+    public static readonly string[] Idles = { "Idle_Breathe", "Idle_Alert" };
 
     private const double Blend = 0.25;
     private const double IdleBlend = 0.4;
@@ -62,6 +69,20 @@ public static class ChipmunkRig
         return true;
     }
 
+    /// <summary>
+    /// Plays <see cref="PlayCard"/> at <paramref name="speed"/> (1 = as made), from the start; it goes back to
+    /// idling when done. Returns the seconds until the card leaves the paw, or null if the model can't.
+    /// </summary>
+    public static double? PlayCardAt(Node chipmunk, float speed)
+    {
+        if (Player(chipmunk) is not { } player || !player.HasAnimation(PlayCard))
+            return null;
+        Hook(player);
+        player.Play(PlayCard, customBlend: Blend, customSpeed: speed);
+        player.Seek(0, update: true);
+        return PlayCardReleaseSeconds / speed;
+    }
+
     private static AnimationPlayer? Player(Node chipmunk) =>
         chipmunk.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
 
@@ -93,10 +114,15 @@ public static class ChipmunkRig
         if (player.HasAnimation(Nervous))
             player.GetAnimation(Nervous).LoopMode = Animation.LoopModeEnum.Linear;
 
+        if (player.HasAnimation(PlayCard))
+            player.GetAnimation(PlayCard).LoopMode = Animation.LoopModeEnum.None;
+
         player.AnimationFinished += finished =>
         {
             if (IsIdle(finished))
                 player.Play(NextIdle(player, finished), customBlend: IdleBlend);
+            else if ((string)finished == PlayCard)
+                player.Play(NextIdle(player, null), customBlend: IdleBlend);
         };
     }
 }

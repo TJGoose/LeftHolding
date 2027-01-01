@@ -35,6 +35,10 @@ public partial class GameDirector : Node3D
     private static double BotThinkSeconds => BaseBotThinkSeconds * GameSettings.SpeedFactor;
     private static double MoveSeconds => BaseMoveSeconds * GameSettings.SpeedFactor;
 
+    /// <summary>How fast a bot's Play_Card animation runs: 1.5x at normal speed (the card leaves the paw
+    /// after ~1.3 s), faster or slower with the game speed setting.</summary>
+    private static float PlayCardSpeed => (float)(1.5 / GameSettings.SpeedFactor);
+
     private readonly Dictionary<int, CardView> _cards = new();
     private readonly List<Node3D> _seatProps = new();
     private readonly Dictionary<int, Node3D> _opponents = new();
@@ -73,6 +77,10 @@ public partial class GameDirector : Node3D
 
     /// <summary>The seat the turret just moved off: grinning with relief until it moves on again.</summary>
     private int? _relievedSeat;
+
+    /// <summary>Chipmunks that picked up the pile: worried until the turret comes back round to them
+    /// (no relief grin when it moves off).</summary>
+    private readonly HashSet<int> _worried = new();
 
     /// <summary>Loser to shoot, set by GameOver and consumed by the turn loop.</summary>
     private int? _pendingShot;
@@ -117,6 +125,7 @@ public partial class GameDirector : Node3D
         _waitingForLocal = false;
         _targetSeat = null;
         _relievedSeat = null;
+        _worried.Clear();
         _focusedCard = null;
         Input.SetDefaultCursorShape(Input.CursorShape.Arrow);
         _pendingShot = null;
@@ -158,6 +167,7 @@ public partial class GameDirector : Node3D
         _focusedCard = null;
         _targetSeat = null;
         _relievedSeat = null;
+        _worried.Clear();
         _pendingShot = null;
         _waitingForLocal = false;
 
@@ -178,7 +188,7 @@ public partial class GameDirector : Node3D
         {
             if (_dead.ContainsKey(seat))
                 continue;
-            ChipmunkFace.Set(chipmunk, ChipmunkFace.Smile);
+            ChipmunkFace.Set(chipmunk, ChipmunkFace.Happy);
             ChipmunkRig.Play(chipmunk, ChipmunkRig.Idle);
         }
 
@@ -285,7 +295,18 @@ public partial class GameDirector : Node3D
                 return;
 
             int seat = state.CurrentSeat;
-            Submit(_bots[seat].ChooseAction(engine.ViewFor(seat)));
+            var action = _bots[seat].ChooseAction(engine.ViewFor(seat));
+
+            // Playing cards: the chipmunk reaches out and puts them down; they fly to the pile as it lets go.
+            if (action is PlayCards or PlayFaceDown && _opponents.TryGetValue(seat, out var actor) &&
+                ChipmunkRig.PlayCardAt(actor, PlayCardSpeed) is { } release)
+            {
+                await Wait(release);
+                if (generation != _generation)
+                    return;
+            }
+
+            Submit(action);
             await Wait(MoveSeconds);
             if (generation != _generation)
                 return;
@@ -321,6 +342,7 @@ public partial class GameDirector : Node3D
         LogEvents(events);
         ShowPowerPopup(events);
         TrackTurret(events);
+        ReactToPickUps(events);
         Relayout(MoveSeconds);
         return true;
     }
@@ -604,7 +626,7 @@ public partial class GameDirector : Node3D
             var opponent = Placeholder.Spawn(AssetManifest.OpponentFor(seat), $"seat {seat}");
             AddChild(opponent);
             ToonStyle.Apply(opponent);
-            ChipmunkFace.Set(opponent, ChipmunkFace.Smile, ChipmunkFace.EyesOpen);
+            ChipmunkFace.Set(opponent, ChipmunkFace.Happy);
             ChipmunkRig.StartIdle(opponent);
             opponent.GlobalTransform = _layout.CharacterSpot(seat);
             _seatProps.Add(opponent);
@@ -613,6 +635,20 @@ public partial class GameDirector : Node3D
     }
 
     // ---- turret ------------------------------------------------------------------------------
+
+    /// <summary>A chipmunk that picks up the pile looks worried (until the turret comes back to it).</summary>
+    private void ReactToPickUps(IReadOnlyList<GameEvent> events)
+    {
+        foreach (var e in events)
+        {
+            if (e is PilePickedUp pickUp && !_dead.ContainsKey(pickUp.Seat) &&
+                _opponents.TryGetValue(pickUp.Seat, out var chipmunk))
+            {
+                _worried.Add(pickUp.Seat);
+                ChipmunkFace.Set(chipmunk, ChipmunkFace.Worried);
+            }
+        }
+    }
 
     /// <summary>Points the turret at whoever's turn it is, and notes the loser.</summary>
     private void TrackTurret(IReadOnlyList<GameEvent> events)
@@ -639,9 +675,10 @@ public partial class GameDirector : Node3D
     }
 
     /// <summary>
-    /// Swivels the turret onto a seat. Faces: everyone smiles by default; the chipmunk in its sights looks
-    /// nervous the whole time it's targeted; the one it just moved off breaks into a big relieved grin,
-    /// which settles back to a smile when the turret moves on again.
+    /// Swivels the turret onto a seat. Faces: everyone is happy by default; the chipmunk it just moved off
+    /// breaks into a big relieved grin, which settles back to happy when the turret moves on again; one
+    /// that picked up the pile stays worried instead, until the turret comes back round to it. The one in
+    /// its sights does the nervous animation.
     /// </summary>
     private void Target(int seat)
     {
@@ -649,20 +686,24 @@ public partial class GameDirector : Node3D
             return;
 
         if (_relievedSeat is { } calmer && calmer != seat && !_dead.ContainsKey(calmer) &&
-            _opponents.TryGetValue(calmer, out var settled))
-            ChipmunkFace.Set(settled, ChipmunkFace.Smile);
+            !_worried.Contains(calmer) && _opponents.TryGetValue(calmer, out var settled))
+            ChipmunkFace.Set(settled, ChipmunkFace.Happy);
         _relievedSeat = null;
 
         if (_targetSeat is { } previous && !_dead.ContainsKey(previous) &&
             _opponents.TryGetValue(previous, out var relieved))
         {
-            ChipmunkFace.Set(relieved, ChipmunkFace.Happy);
+            if (!_worried.Contains(previous))
+            {
+                ChipmunkFace.Set(relieved, ChipmunkFace.Grin);
+                _relievedSeat = previous;
+            }
             ChipmunkRig.Play(relieved, ChipmunkRig.Idle);
-            _relievedSeat = previous;
         }
         if (_opponents.TryGetValue(seat, out var targeted))
         {
-            ChipmunkFace.Set(targeted, ChipmunkFace.Nervous);
+            if (_worried.Remove(seat))
+                ChipmunkFace.Set(targeted, ChipmunkFace.Happy);
             ChipmunkRig.Play(targeted, ChipmunkRig.Nervous);
         }
 
@@ -678,7 +719,7 @@ public partial class GameDirector : Node3D
 
     /// <summary>
     /// Swings onto the loser, a beat of silence, then bang: flash, shake and cartoon gore.
-    /// An opponent gets X-eyes and a red splash, snaps back from the hit and slumps forward onto the
+    /// An opponent gets its Dead face (X-eyes) and a red splash, snaps back from the hit and slumps forward onto the
     /// table edge, where it stays for the rest of the match; if it's you, the screen is splattered.
     /// </summary>
     private async Task PlayShot(int generation, int loser)
@@ -698,7 +739,7 @@ public partial class GameDirector : Node3D
         foreach (var (seat, chipmunk) in _opponents)
         {
             if (seat != loser && !_dead.ContainsKey(seat))
-                ChipmunkFace.Set(chipmunk, ChipmunkFace.Shocked);
+                ChipmunkFace.Set(chipmunk, ChipmunkFace.Worried);
         }
 
         _dead[loser] = _match?.Round ?? 1;
@@ -708,7 +749,7 @@ public partial class GameDirector : Node3D
         }
         else if (_opponents.TryGetValue(loser, out var opponent))
         {
-            ChipmunkFace.Set(opponent, ChipmunkFace.Dead, ChipmunkFace.EyesDead);
+            ChipmunkFace.Set(opponent, ChipmunkFace.Dead);
             var head = HeadPosition(loser);
             Gore.Splash(this, head, head - _turret.PivotPosition + Vector3.Up * 0.3f);
             SlumpDead(opponent, loser);
