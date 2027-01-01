@@ -2,7 +2,7 @@
 
 Run from the repo root (needs bpy, pillow):
 
-    python3 tools/blender/chipmunk_v5.py [export|preview|front]
+    python3 tools/blender/chipmunk_v5.py [export|preview|front|head]
 
 Source: art-source/chipmunk_v5/chipmunk-rigged-v5.glb (the developer's approved v5: textured, 24-joint rig,
 face morph targets Worried / OpenGrin / Dead / Blink on the face meshes, animations Idle_Breathe,
@@ -16,7 +16,11 @@ What this does, and nothing more (the model, skin, face and those three animatio
       nervous_loop  1 s loop: hunched, arms pulled in, tail tucked, head trembling (turret on it)
       lose          shot: head snaps back, arms fling out, then head and arms flop forward and stay
   - adds a dark outline shell round the body (material "Outline", same skin; ToonStyle draws it);
-  - gives the untextured parts a UV map (Godot needs one on every mesh to make tangents).
+  - fits each eye inside its cream patch in the fur (a little smaller / moved across the face, still
+    sitting on the face's curve);
+  - bakes the per-vertex colours (muzzle + lip line, mouth inside) into small textures, so the game
+    shades them like the fur (no differently coloured oval round the mouth);
+  - gives the other untextured parts a UV map (Godot needs one on every mesh to make tangents).
 
 Output: assets/characters/chipmunk.glb. Blender axes: Z up, front -Y (glTF/Godot: Y up, front +Z).
 """
@@ -205,8 +209,189 @@ def add_missing_uvs():
             uv.data[loop.index].uv = (co.x + 0.5, co.z)
 
 
+BAKE_SIZE = 512
+
+# The eyes sat a little past the cream eye patches in the fur (the orange showed at their upper outer
+# edge). fit_eyes() finds, for each eye, the largest size (at most 1) and smallest move across the face
+# that puts the whole rim of the eye on cream, then shrinks and moves that eye's parts (eyeball, blink lid,
+# X-eye strokes, and their shape keys) across the face, keeping every point the same height above the fur
+# surface it now sits over, so nothing sinks into the face or floats off it. The fur texture isn't touched.
+EYE_PARTS = {"Eyeball L": ("Eyeball L", "Blink lid L", "X eye L1", "X eye L-1"),
+             "Eyeball R": ("Eyeball R", "Blink lid R", "X eye R1", "X eye R-1")}
+RIM_SAMPLES = 72
+CREAM = 0.72          # mean sRGB level above which the fur texture counts as the cream patch
+
+
+class FurSurface:
+    """The body mesh in rest position: ray hits, and the fur texture's colour where a ray hits."""
+
+    def __init__(self):
+        import bmesh
+        import numpy as np
+        from mathutils.bvhtree import BVHTree
+        body = bpy.data.objects[BODY]
+        bm = bmesh.new()
+        bm.from_mesh(body.data)
+        bm.transform(body.matrix_world)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.faces.ensure_lookup_table()
+        self.uv_layer = bm.loops.layers.uv.active
+        self.bm = bm
+        self.tree = BVHTree.FromBMesh(bm)
+        image = next(n.image for m in body.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+        w, h = image.size
+        self.size = (w, h)
+        self.pixels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)
+
+    def hit(self, x, z, y_from):
+        """Where a ray from in front (y_from, -Y is forward) going back meets the fur: (point, face)."""
+        location, _normal, index, _distance = self.tree.ray_cast(Vector((x, y_from, z)), Vector((0, 1, 0)), 1.0)
+        return (location, self.bm.faces[index]) if location is not None else (None, None)
+
+    def is_cream(self, location, face):
+        from mathutils.geometry import barycentric_transform
+        a, b, c = (loop.vert.co for loop in face.loops)
+        ua, ub, uc = (loop[self.uv_layer].uv.to_3d() for loop in face.loops)
+        uv = barycentric_transform(location, a, b, c, ua, ub, uc)
+        w, h = self.size
+        texel = self.pixels[min(h - 1, max(0, int(uv.y * h))), min(w - 1, max(0, int(uv.x * w)))]
+        return float(texel[:3].mean()) > CREAM
+
+
+def fit_eyes():
+    """Both eyes get the same size and mirrored move, so the face stays symmetrical."""
+    surface = FurSurface()
+    eyes = []
+    for eyeball_name, parts in EYE_PARTS.items():
+        eyeball = bpy.data.objects[eyeball_name]
+        points = [eyeball.matrix_world @ v.co for v in eyeball.data.vertices]
+        centre = sum(points, Vector()) / len(points)
+        rim = []
+        for k in range(RIM_SAMPLES):
+            angle = math.tau * k / RIM_SAMPLES
+            d = Vector((math.cos(angle), 0, math.sin(angle)))
+            rim.append(max(points, key=lambda p: (p - centre).dot(d)))
+        inwards = -1.0 if centre.x > 0 else 1.0
+        eyes.append((parts, centre, rim, inwards, min(p.y for p in points) - 0.1))
+
+    def moved(p, eye, scale, inward, up):
+        _, centre, _, inwards, _ = eye
+        return (centre.x + (p.x - centre.x) * scale + inward * inwards, centre.z + (p.z - centre.z) * scale + up)
+
+    def on_cream(eye, scale, inward, up):
+        front = eye[4]
+        good = 0
+        for p in eye[2]:
+            x, z = moved(p, eye, scale, inward, up)
+            location, face = surface.hit(x, z, front)
+            good += location is not None and surface.is_cream(location, face)
+        return good / len(eye[2])
+
+    best = None
+    shifts = sorted(((i * 0.001, u * 0.001) for i in range(-3, 7) for u in range(-6, 5)),
+                    key=lambda s: s[0] ** 2 + s[1] ** 2)
+    for step in range(0, 19):                                # sizes 1.00 down to 0.82
+        scale = 1.0 - step * 0.01
+        for inward, up in shifts:
+            if all(on_cream(eye, scale, inward, up) >= 0.97 for eye in eyes):
+                best = (scale, inward, up)
+                break
+        if best:
+            break
+    if best is None:
+        print("FIT: no fit found; eyes left as they are")
+        return
+    scale, inward, up = best
+    print(f"FIT scale {scale:.2f}, {inward * 1000:+.0f} mm towards the nose, {up * 1000:+.0f} mm up; rim on cream "
+          f"before {[f'{on_cream(e, 1, 0, 0):.0%}' for e in eyes]}, after {[f'{on_cream(e, *best):.0%}' for e in eyes]}")
+
+    # Move every part's points (and shape keys), keeping each one's height above the fur.
+    for eye in eyes:
+        parts, front = eye[0], eye[4]
+
+        def place(world):
+            x, z = moved(world, eye, scale, inward, up)
+            old, _ = surface.hit(world.x, world.z, front)
+            new, _ = surface.hit(x, z, front)
+            if old is None or new is None:
+                return Vector((x, world.y, z))
+            return Vector((x, new.y + (world.y - old.y), z))
+
+        for name in parts:
+            obj = bpy.data.objects[name]
+            to_world, to_local = obj.matrix_world, obj.matrix_world.inverted()
+            mesh = obj.data
+            blocks = mesh.shape_keys.key_blocks if mesh.shape_keys else []
+            for coords in [mesh.vertices] + [blk.data for blk in blocks]:
+                for point in coords:
+                    point.co = to_local @ place(to_world @ point.co)
+
+
+def bake_vertex_colours():
+    """The muzzle (with the lip line) and the mouth inside are coloured per vertex. In game the fur is a
+    texture drawn through ToonStyle, and per-vertex colour can't go through the same shading, so the muzzle
+    showed as a differently coloured oval. Bake each one's colours into a small texture of its own (its own
+    UV layout), so it's drawn exactly like the fur."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 1
+    scene.cycles.device = "CPU"
+    for o in [o for o in bpy.data.objects if o.type == "MESH" and o.data.color_attributes]:
+        # A UV layout for this part alone.
+        for other in bpy.context.selected_objects:
+            other.select_set(False)
+        bpy.context.view_layer.objects.active = o
+        o.select_set(True)
+        while o.data.uv_layers:
+            o.data.uv_layers.remove(o.data.uv_layers[0])
+        o.data.uv_layers.new(name="UVMap")
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(island_margin=0.02)
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+        image = bpy.data.images.new(f"{o.name} colours", BAKE_SIZE, BAKE_SIZE)
+        attribute = o.data.color_attributes[0].name
+        mat = o.data.materials[0].copy()
+        o.data.materials[0] = mat
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        for n in [n for n in nodes if n.type not in ("OUTPUT_MATERIAL",)]:
+            nodes.remove(n)
+        out = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+        colour = nodes.new("ShaderNodeVertexColor")
+        colour.layer_name = attribute
+        emit = nodes.new("ShaderNodeEmission")
+        links.new(colour.outputs["Color"], emit.inputs["Color"])
+        links.new(emit.outputs["Emission"], out.inputs["Surface"])
+        target = nodes.new("ShaderNodeTexImage")
+        target.image = image
+        nodes.active = target
+        # Bake in the rest shape: shape keys off.
+        keys = o.data.shape_keys.key_blocks if o.data.shape_keys else []
+        saved = [k.value for k in keys]
+        for k in keys:
+            k.value = 0.0
+        bpy.ops.object.bake(type="EMIT", margin=8)
+        for k, v in zip(keys, saved):
+            k.value = v
+
+        # Now the plain material: the baked texture as its colour.
+        nodes.remove(emit)
+        nodes.remove(colour)
+        bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.inputs["Roughness"].default_value = 0.9
+        links.new(target.outputs["Color"], bsdf.inputs["Base Color"])
+        links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        image.pack()
+        while o.data.color_attributes:
+            o.data.color_attributes.remove(o.data.color_attributes[0])
+        print("BAKED", o.name)
+
+
 def build():
     rig = load()
+    fit_eyes()
+    bake_vertex_colours()
     add_missing_uvs()
     build_animations(rig)
     add_outline_shell(rig)
@@ -309,6 +494,33 @@ def preview_front():
     print("PREVIEW", WORK / "front.png")
 
 
+def preview_head(out=WORK / "head.png"):
+    """Close-ups of the head: front and both three-quarter views, Happy face."""
+    from PIL import Image
+    rig = build()
+    bpy.data.objects["ChipmunkOutline"].hide_render = True
+    for track in rig.animation_data.nla_tracks:
+        track.mute = True
+    rig.animation_data.action = bpy.data.actions["Idle_Breathe"]
+    bpy.context.scene.frame_set(1)
+    WORK.mkdir(parents=True, exist_ok=True)
+    common.add_sun((55, 0, -35), energy=3.0)
+    images = []
+    for i, cam in enumerate(((0, -0.75, 0.68), (0.5, -0.55, 0.7), (-0.5, -0.55, 0.7))):
+        for o in [o for o in bpy.data.objects if o.type == "CAMERA"]:
+            bpy.data.objects.remove(o)
+        common.setup_render(360, 360, samples=16)
+        common.add_camera(cam, (0, -0.16, 0.66), lens=60)
+        path = WORK / f"head_{i}.png"
+        common.render(path)
+        images.append(Image.open(path).convert("RGBA"))
+    sheet = Image.new("RGBA", (360 * len(images), 360), (190, 225, 160, 255))
+    for i, im in enumerate(images):
+        sheet.alpha_composite(im, (i * 360, 0))
+    sheet.convert("RGB").save(out)
+    print("PREVIEW", out)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "preview"
-    {"export": export, "preview": preview, "front": preview_front}[what]()
+    {"export": export, "preview": preview, "front": preview_front, "head": preview_head}[what]()

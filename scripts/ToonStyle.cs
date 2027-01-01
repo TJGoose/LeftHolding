@@ -79,14 +79,11 @@ public static class ToonStyle
         toon.Metallic = 0f;
         toon.Roughness = 1f;
 
-        // Parts coloured per vertex (the chipmunk's muzzle, lip line and mouth): use those colours. Emission
-        // can't follow vertex colours, so instead of the 35% glow the textured parts get, they're made 35%
-        // brighter, so the muzzle matches the fur round it. The colours are sRGB (like the textures).
+        // Parts coloured per vertex (none on the current chipmunk: its muzzle colours are baked into a
+        // texture by tools/blender/chipmunk_v5.py). Use the colours; emission can't follow them.
         if (vertexColours)
         {
             toon.VertexColorUseAsAlbedo = true;
-            toon.VertexColorIsSrgb = true;
-            toon.AlbedoColor = new Color(1.35f, 1.35f, 1.35f);
             toon.EmissionEnabled = false;
             return toon;
         }
