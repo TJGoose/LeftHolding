@@ -45,7 +45,8 @@ public static class ToonStyle
                 if (source.EmissionEnabled)
                     continue;
 
-                bool vertexColours = (mesh.Mesh.SurfaceGetFormat(i) & Mesh.ArrayFormat.Color) != 0;
+                bool vertexColours = mesh.Mesh is ArrayMesh arrays &&
+                                     (arrays.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0;
                 mesh.SetSurfaceOverrideMaterial(i, Toon(source, vertexColours));
             }
         }
