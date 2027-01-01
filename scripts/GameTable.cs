@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using LeftHolding.Core;
 
@@ -14,6 +15,7 @@ public partial class GameTable : Node3D
     private ConfirmationDialog _quitDialog = null!;
     private Godot.Environment _environment = null!;
     private OmniLight3D _lamp = null!;
+    private readonly List<(OmniLight3D Light, float Energy)> _roomLights = new();
     private readonly System.Collections.Generic.List<OmniLight3D> _shadowLights = new();
 
     /// <summary>Number of players for the first game. Set before adding to the tree.</summary>
@@ -51,6 +53,7 @@ public partial class GameTable : Node3D
                 ShadowEnabled = light.Shadow,
             };
             AddChild(omni);
+            _roomLights.Add((omni, light.Energy));
             if (light.Shadow)
                 _shadowLights.Add(omni);
         }
@@ -68,22 +71,6 @@ public partial class GameTable : Node3D
         AddChild(_lamp);
         _shadowLights.Add(_lamp);
 
-        // Key light for the chipmunks: from the middle of the table, a little above their faces, so every
-        // opponent is lit from the front and above (the way you look at them) and shades away from it.
-        var key = new OmniLight3D
-        {
-            Name = "Character key",
-            Position = new Vector3(0f, 1.55f, 0f),
-            OmniRange = 4.5f,
-            OmniAttenuation = 0.8f,
-            LightEnergy = 1.1f,
-            LightColor = new Color(1f, 0.87f, 0.72f),
-            LightCullMask = Lighting.CharacterLayer,
-            ShadowEnabled = true,
-        };
-        key.AddToGroup(Lighting.NewLightsGroup);
-        AddChild(key);
-        _shadowLights.Add(key);
 
         // The tavern isn't cel-shaded: Meshy painted it in a cartoon style already.
         var room = Placeholder.Spawn(AssetManifest.Room);
@@ -137,9 +124,16 @@ public partial class GameTable : Node3D
 
         // Tone mapping: AgX rolls bright warm colours off gently instead of clipping them to cream.
         _environment.TonemapMode = classic ? Godot.Environment.ToneMapper.Linear : Godot.Environment.ToneMapper.Agx;
-        _environment.TonemapExposure = classic ? 1f : 1.2f;
-        // A little less flat ambient light, so shadows keep their shape.
-        _environment.AmbientLightEnergy = TavernLayout.AmbientEnergy * (classic ? 1f : 0.75f);
+        _environment.TonemapExposure = 1f;
+        // Less, and slightly cooler, flat ambient light: shadows keep their shape, and warm lit areas
+        // against cooler shadows separate the (all-orange) room and chipmunks.
+        _environment.AmbientLightColor = classic
+            ? TavernLayout.AmbientColour
+            : TavernLayout.AmbientColour.Lerp(new Color(0.72f, 0.78f, 0.95f), 0.4f);
+        _environment.AmbientLightEnergy = TavernLayout.AmbientEnergy * (classic ? 1f : 0.6f);
+        // The room sits a bit darker than the chipmunks, so the walls don't burn out or compete.
+        foreach (var (light, energy) in _roomLights)
+            light.LightEnergy = energy * (classic ? 1f : 0.7f);
         // Soft contact shadows where things meet (chipmunks on stools, cards on the table).
         _environment.SsaoEnabled = !classic;
         _environment.SsaoRadius = 0.6f;
@@ -147,7 +141,7 @@ public partial class GameTable : Node3D
         _environment.SsaoDetail = 0.5f;
         // Final grade (Brightness stays the player's setting).
         _environment.AdjustmentContrast = classic ? 1f : 1.06f;
-        _environment.AdjustmentSaturation = classic ? 1f : 1.12f;
+        _environment.AdjustmentSaturation = 1f;
     }
 
     private void ApplySettings()

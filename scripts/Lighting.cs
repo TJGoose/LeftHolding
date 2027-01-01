@@ -10,8 +10,8 @@ namespace LeftHolding.Game;
 public static class Lighting
 {
     /// <summary>
-    /// Visual layer for the chipmunks. The table lamp leaves this layer out (it's for the cards) and the
-    /// character key and rim lights light only this layer.
+    /// Visual layer for the chipmunks. The table lamp leaves this layer out (it's for the cards) and each
+    /// chipmunk's key and rim lights (GameDirector) light only this layer.
     /// </summary>
     public const uint CharacterLayer = 1u << 2;
 
@@ -21,7 +21,7 @@ public static class Lighting
     /// <summary>Node group for the lights that only exist in the new setup (hidden when classic).</summary>
     public const string NewLightsGroup = "new_lighting";
 
-    /// <summary>True: the old lighting. False (default): key/rim lights, AgX tone mapping, less self-glow.</summary>
+    /// <summary>True: the old lighting. False (default): per-chipmunk key/rim lights, AgX tone mapping, less self-glow, a dimmer room.</summary>
     public static bool Classic { get; private set; }
 
     /// <summary>Raised when <see cref="Classic"/> changes. Static: node subscribers unsubscribe in _ExitTree.</summary>

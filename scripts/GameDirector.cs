@@ -629,33 +629,44 @@ public partial class GameDirector : Node3D
             ChipmunkFace.Set(opponent, ChipmunkFace.Happy);
             ChipmunkRig.StartIdle(opponent);
             opponent.GlobalTransform = _layout.CharacterSpot(seat);
-            AddRimLight(opponent.GlobalTransform);
+            AddCharacterLights(opponent.GlobalTransform);
             _seatProps.Add(opponent);
             _opponents[seat] = opponent;
         }
     }
 
     /// <summary>
-    /// A warm light behind and above a chipmunk that lights only the chipmunks: a bright edge on its head
-    /// and shoulders that lifts it off the room behind it. Stays where it is when the chipmunk is shot.
+    /// Each chipmunk's own lights, which light only the chipmunks (<see cref="Lighting.CharacterLayer"/>):
+    /// a key in front, above and to one side, so the face has a lit side and a shadow side; and a warm rim
+    /// behind and above, a bright edge on the ears and head that lifts it off the room. They stay where
+    /// they are when the chipmunk is shot.
     /// </summary>
-    private void AddRimLight(Transform3D spot)
+    private void AddCharacterLights(Transform3D spot)
     {
-        var rim = new OmniLight3D
+        // Fronts face +Z (towards the table): in front is +Z, behind is -Z. The face is at about y 0.66.
+        AddCharacterLight(spot, "Character key", new Vector3(0.55f, 1.25f, 0.85f),
+                          new Color(1f, 0.9f, 0.78f), energy: 1.1f, range: 1.7f);
+        AddCharacterLight(spot, "Character rim", new Vector3(-0.15f, 1.1f, -0.4f),
+                          new Color(1f, 0.78f, 0.52f), energy: 2.4f, range: 1.0f);
+    }
+
+    private void AddCharacterLight(Transform3D spot, string name, Vector3 local, Color colour, float energy,
+                                   float range)
+    {
+        var light = new OmniLight3D
         {
-            Name = "Character rim",
-            LightColor = new Color(1f, 0.78f, 0.52f),
-            LightEnergy = 1.6f,
-            OmniRange = 0.95f,
+            Name = name,
+            LightColor = colour,
+            LightEnergy = energy,
+            OmniRange = range,
             LightCullMask = Lighting.CharacterLayer,
             ShadowEnabled = false,
             Visible = !Lighting.Classic,
         };
-        rim.AddToGroup(Lighting.NewLightsGroup);
-        AddChild(rim);
-        // Fronts face +Z (towards the table), so behind is -Z.
-        rim.GlobalPosition = spot * new Vector3(0f, 0.95f, -0.45f);
-        _seatProps.Add(rim);
+        light.AddToGroup(Lighting.NewLightsGroup);
+        AddChild(light);
+        light.GlobalPosition = spot * local;
+        _seatProps.Add(light);
     }
 
     // ---- turret ------------------------------------------------------------------------------
