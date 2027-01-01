@@ -19,6 +19,9 @@ public static class InputActions
     /// <summary>Developer tool: the free-look admin camera above the table. F2, not shown in Settings.</summary>
     public const string ToggleAdminCamera = "toggle_admin_camera";
 
+    /// <summary>Developer tool: switch between the old and new lighting to compare. F3, not shown in Settings.</summary>
+    public const string ToggleLightingCompare = "toggle_lighting_compare";
+
     public sealed record Binding(string Action, string Label, Key DefaultKey);
 
     /// <summary>Actions shown on the Settings screen, in display order.</summary>
@@ -43,6 +46,12 @@ public static class InputActions
         {
             InputMap.AddAction(ToggleAdminCamera);
             SetKey(ToggleAdminCamera, Key.F2);
+        }
+
+        if (!InputMap.HasAction(ToggleLightingCompare))
+        {
+            InputMap.AddAction(ToggleLightingCompare);
+            SetKey(ToggleLightingCompare, Key.F3);
         }
     }
 

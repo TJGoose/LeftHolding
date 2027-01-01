@@ -625,13 +625,37 @@ public partial class GameDirector : Node3D
 
             var opponent = Placeholder.Spawn(AssetManifest.OpponentFor(seat), $"seat {seat}");
             AddChild(opponent);
-            ToonStyle.Apply(opponent);
+            ToonStyle.Apply(opponent, character: true);
             ChipmunkFace.Set(opponent, ChipmunkFace.Happy);
             ChipmunkRig.StartIdle(opponent);
             opponent.GlobalTransform = _layout.CharacterSpot(seat);
+            AddRimLight(opponent.GlobalTransform);
             _seatProps.Add(opponent);
             _opponents[seat] = opponent;
         }
+    }
+
+    /// <summary>
+    /// A warm light behind and above a chipmunk that lights only the chipmunks: a bright edge on its head
+    /// and shoulders that lifts it off the room behind it. Stays where it is when the chipmunk is shot.
+    /// </summary>
+    private void AddRimLight(Transform3D spot)
+    {
+        var rim = new OmniLight3D
+        {
+            Name = "Character rim",
+            LightColor = new Color(1f, 0.78f, 0.52f),
+            LightEnergy = 1.6f,
+            OmniRange = 0.95f,
+            LightCullMask = Lighting.CharacterLayer,
+            ShadowEnabled = false,
+            Visible = !Lighting.Classic,
+        };
+        rim.AddToGroup(Lighting.NewLightsGroup);
+        AddChild(rim);
+        // Fronts face +Z (towards the table), so behind is -Z.
+        rim.GlobalPosition = spot * new Vector3(0f, 0.95f, -0.45f);
+        _seatProps.Add(rim);
     }
 
     // ---- turret ------------------------------------------------------------------------------

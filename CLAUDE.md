@@ -102,7 +102,10 @@ scripts/                  Godot (presentation)
   TableLayout.cs          All positions; table radius scales with player count; camera poses
   CardView.cs             Card: rounded slab built in code, face/back art (assets/cards/), selected/playable rim
   Turret.cs               Ceiling turret: swivels to the current player (servo + clicks), fires at the end
-  ToonStyle.cs, Gore.cs   Cel shading/outlines for chipmunks and the bar; red splash
+  ToonStyle.cs, Gore.cs   Cel shading/outlines (+ rim) for chipmunks and the bar; red splash
+  Lighting.cs             Lighting setup: chipmunks on their own layer with a key light (table centre) and a rim
+                          light each; the card lamp skips them; AgX tone mapping, SSAO, light grade. F3 (dev key,
+                          not in Settings) toggles the old lighting to compare (temporary)
   ChipmunkFace.cs         Expressions from the v5 face morphs: Happy (default), Grin (turret moved off), Worried
                           (picked up / watching a shot), Dead; ChipmunkBlinker.cs blinks now and then
   ChipmunkRig.cs          Chipmunk animations: Idle_Breathe/Idle_Alert chained at random, Play_Card (bots playing
