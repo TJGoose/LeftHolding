@@ -20,79 +20,37 @@ ambient_light_sky_contribution = 0.0
 environment = SubResource("Environment_tavern")
 
 [node name="Wall lantern 3_4_11_8 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(3.44, 2.015, -11.16)
+position = Vector3(3.47, 2.015, -11.16)
 light_color = Color(1, 0.58, 0.28, 1)
 light_energy = 0.57
 omni_range = 3.2
 
 [node name="Wall lantern 5_7_11_8 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(5.7, 2.045, -11.14)
-light_color = Color(1, 0.58, 0.28, 1)
-light_energy = 0.57
-omni_range = 3.2
-
-[node name="Wall lantern 8_8_11_8 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(8.82, 2.035, -11.17)
-light_color = Color(1, 0.58, 0.28, 1)
-light_energy = 0.57
-omni_range = 3.2
-
-[node name="Wall lantern 11_8_6_7 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(11.17, 2.095, -6.7)
+position = Vector3(5.53, 2.045, -11.14)
 light_color = Color(1, 0.58, 0.28, 1)
 light_energy = 0.57
 omni_range = 3.2
 
 [node name="Wall lantern 11_8_11_0 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(11.17, 2.075, -10.98)
+position = Vector3(11.17, 2.075, -7.5)
 light_color = Color(1, 0.58, 0.28, 1)
 light_energy = 0.57
 omni_range = 3.2
 
 [node name="Wall lantern 0_2_7_2 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(0.83, 2.085, -7.18)
+position = Vector3(0.83, 2.085, -7.5)
 light_color = Color(1, 0.58, 0.28, 1)
 light_energy = 0.57
 omni_range = 3.2
 
 [node name="Wall lantern 0_2_2_9 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(0.83, 2.045, -2.85)
+position = Vector3(0.83, 2.045, -1.5)
 light_color = Color(1, 0.58, 0.28, 1)
 light_energy = 0.57
 omni_range = 3.2
 
 [node name="Wall lantern 3_0_0_2 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(3, 2.075, -0.83)
-light_color = Color(1, 0.58, 0.28, 1)
-light_energy = 0.57
-omni_range = 3.2
-
-[node name="Wall lantern 8_8_0_2 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(8.8, 2.075, -0.83)
-light_color = Color(1, 0.58, 0.28, 1)
-light_energy = 0.57
-omni_range = 3.2
-
-[node name="Wall lantern 0_2_9_0 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(0.83, 4.515, -9.57)
-light_color = Color(1, 0.58, 0.28, 1)
-light_energy = 0.57
-omni_range = 3.2
-
-[node name="Wall lantern 11_8_8_1 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(11.16, 4.685, -8.1)
-light_color = Color(1, 0.58, 0.28, 1)
-light_energy = 0.57
-omni_range = 3.2
-
-[node name="Wall lantern 8_9_11_8 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(8.88, 4.525, -11.13)
-light_color = Color(1, 0.58, 0.28, 1)
-light_energy = 0.57
-omni_range = 3.2
-
-[node name="Wall lantern 6_0_0_2 glow" type="OmniLight3D" parent="Lighting"]
-position = Vector3(6.47, 4.505, -0.83)
+position = Vector3(1.5, 2.075, -0.83)
 light_color = Color(1, 0.58, 0.28, 1)
 light_energy = 0.57
 omni_range = 3.2
@@ -159,3 +117,27 @@ position = Vector3(6.2, 2.95, -2.4)
 light_color = Color(1, 0.69, 0.46, 1)
 light_energy = 0.5
 omni_range = 5.6
+
+[node name="Soft bounce _ Northwest" type="OmniLight3D" parent="Lighting"]
+position = Vector3(2.4, 3.89, -9.65)
+light_color = Color(1, 0.72, 0.48, 1)
+light_energy = 0.68
+omni_range = 5.2
+
+[node name="Soft bounce _ Bar" type="OmniLight3D" parent="Lighting"]
+position = Vector3(9.15, 3.54, -8.82)
+light_color = Color(1, 0.78, 0.57, 1)
+light_energy = 0.68
+omni_range = 5.2
+
+[node name="Soft bounce _ Southeast" type="OmniLight3D" parent="Lighting"]
+position = Vector3(9.6, 3.95, -2.35)
+light_color = Color(1, 0.72, 0.51, 1)
+light_energy = 0.68
+omni_range = 5.2
+
+[node name="Soft bounce _ Southwest" type="OmniLight3D" parent="Lighting"]
+position = Vector3(2.75, 3.86, -3.25)
+light_color = Color(1, 0.77, 0.57, 1)
+light_energy = 0.68
+omni_range = 5.2
