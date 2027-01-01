@@ -88,7 +88,7 @@ scripts/                  Godot (presentation)
   Main.cs                 App root: MainMenu -> SinglePlayerSetup / SettingsMenu -> GameTable
   MainMenu.cs             Title screen from the developer's art (scene, chipmunk, sign; assets/ui/menu/, made
                           game-ready by tools/textures/menu_art.py), pill buttons, quit + about
-  MenuPanel.cs            Sub-menu screen: scene behind, wooden frame (tabbed or single) with title plaque,
+  MenuPanel.cs            Sub-menu screen: scene behind, wooden frame (tabbed, single or tall nine-patch) with title plaque,
                           close button, Content / TabColumn / BottomLeft / BottomRight for the screen to fill
   MenuSky.cs              Sky drawn in code (fallback when the menu art is missing)
   SinglePlayerSetup.cs, SettingsMenu.cs   Sub-menus in MenuPanel (Settings: General/Graphics/Audio/Controls)

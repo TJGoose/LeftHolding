@@ -16,7 +16,9 @@ namespace LeftHolding.Game;
 /// </summary>
 public partial class MenuPanel : Control
 {
-    public enum Kind { Tabs, Single }
+    /// <summary>Tabs: wide frame with the tab column. Single: wide frame, one parchment. Portrait: a tall frame
+    /// (frame_9.png stretched as a nine-patch, plaque laid on top), for a column of controls.</summary>
+    public enum Kind { Tabs, Single, Portrait }
 
     private const string TabsPane = MenuStyle.MenuArt + "pane_tabs.png";
     private const string SinglePane = MenuStyle.MenuArt + "pane_single.png";
@@ -31,11 +33,24 @@ public partial class MenuPanel : Control
     private static readonly Rect2 SinglePlaque = new(500f, 24f, 530f, 116f);
     private static readonly Vector2 SingleCorner = new(1372f, 172f);
 
+    // The portrait frame (frame_9.png / frame_plaque.png, tools/textures/menu_art.py), in their pixels.
+    private const string PortraitFrame = MenuStyle.MenuArt + "frame_9.png";
+    private const string PortraitPlaque = MenuStyle.MenuArt + "frame_plaque.png";
+    private const int PortraitMargin = 230;                       // nine-patch margins, every side
+    private const float PortraitWidth = 1150f;                    // drawn this wide (texture px), then scaled
+    private const float PortraitAspect = 0.83f;                   // frame width / height on screen
+    private static readonly Vector4 PortraitParchmentInset = new(70f, 100f, 70f, 82f);   // left, top, right, bottom
+    private const float PlaqueRise = 115f;                        // how far the plaque sticks up over the frame
+    private static readonly Rect2 PortraitPlaqueText = new(145f, 24f, 530f, 116f);       // in frame_plaque.png
+    private static readonly Vector2 PortraitCornerInset = new(44f, 57f);                 // from the top-right
+
     private readonly Kind _kind;
     private readonly string _title;
     private readonly string _icon;
 
     private TextureRect? _pane;
+    private NinePatchRect? _frame;
+    private TextureRect? _plaque;
     private Control? _fallbackCard;
     private HBoxContainer _titleRow = null!;
     private Label _titleLabel = null!;
@@ -80,7 +95,28 @@ public partial class MenuPanel : Control
         AddBackground();
 
         string panePath = _kind == Kind.Tabs ? TabsPane : SinglePane;
-        if (ResourceLoader.Exists(panePath))
+        if (_kind == Kind.Portrait && ResourceLoader.Exists(PortraitFrame) && ResourceLoader.Exists(PortraitPlaque))
+        {
+            _frame = new NinePatchRect
+            {
+                Texture = GD.Load<Texture2D>(PortraitFrame),
+                PatchMarginLeft = PortraitMargin,
+                PatchMarginTop = PortraitMargin,
+                PatchMarginRight = PortraitMargin,
+                PatchMarginBottom = PortraitMargin,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            AddChild(_frame);
+            _plaque = new TextureRect
+            {
+                Texture = GD.Load<Texture2D>(PortraitPlaque),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            AddChild(_plaque);
+        }
+        else if (_kind != Kind.Portrait && ResourceLoader.Exists(panePath))
         {
             _pane = new TextureRect
             {
@@ -91,7 +127,7 @@ public partial class MenuPanel : Control
             };
             AddChild(_pane);
         }
-        else
+        if (_pane == null && _frame == null)
         {
             _fallbackCard = new Panel { MouseFilter = MouseFilterEnum.Ignore };
             _fallbackCard.AddThemeStyleboxOverride("panel", MenuStyle.Block(MenuStyle.Cream, edge: 10f, radius: 30, borderWidth: 6));
@@ -168,6 +204,12 @@ public partial class MenuPanel : Control
         if (size.X < 1f || size.Y < 1f)
             return;
 
+        if (_kind == Kind.Portrait)
+        {
+            LayoutPortrait(size);
+            return;
+        }
+
         // The frame: as big as fits in 86% x 80% of the window, near the top (the buttons go under it).
         float scale = Mathf.Min(size.X * 0.86f / PaneSize.X, size.Y * 0.8f / PaneSize.Y);
         FrameScale = scale;
@@ -189,22 +231,7 @@ public partial class MenuPanel : Control
             _fallbackCard.Size = parchment.Size + new Vector2(40f, 40f);
         }
 
-        var plaque = Map(tabs ? TabsPlaque : SinglePlaque);
-        _titleRow.Position = plaque.Position;
-        _titleRow.Size = plaque.Size;
-        // As big as the plaque allows: 62% of its height, smaller if the name is long.
-        float iconSize = plaque.Size.Y * 0.7f;
-        float gap = plaque.Size.Y * 0.15f;
-        float room = plaque.Size.X * 0.9f - iconSize - gap;
-        int titleSize = Mathf.RoundToInt(plaque.Size.Y * 0.62f);
-        var titleFont = _titleLabel.GetThemeFont("font");
-        while (titleSize > 12 && titleFont.GetStringSize(_title, HorizontalAlignment.Left, -1, titleSize).X > room)
-            titleSize--;
-        _titleLabel.AddThemeFontSizeOverride("font_size", titleSize);
-        _titleLabel.AddThemeConstantOverride("outline_size", Mathf.Max(4, titleSize / 7));
-        _titleLabel.AddThemeConstantOverride("shadow_offset_y", Mathf.Max(2, titleSize / 14));
-        _titleIcon.CustomMinimumSize = new Vector2(iconSize, iconSize);
-        _titleRow.AddThemeConstantOverride("separation", Mathf.RoundToInt(gap));
+        PlaceTitle(Map(tabs ? TabsPlaque : SinglePlaque));
 
         Content.Position = parchment.Position;
         Content.Size = parchment.Size;
@@ -230,6 +257,74 @@ public partial class MenuPanel : Control
         BottomRight.Position = new Vector2(origin.X + frameSize.X - inset - BottomRight.Size.X, buttonsTop);
         BottomRight.Resized -= Layout;
         BottomRight.Resized += Layout;
+    }
+
+    /// <summary>The screen's name and icon, as big as the plaque allows: 62% of its height, smaller if the
+    /// name is long.</summary>
+    private void PlaceTitle(Rect2 plaque)
+    {
+        _titleRow.Position = plaque.Position;
+        _titleRow.Size = plaque.Size;
+        float iconSize = plaque.Size.Y * 0.7f;
+        float gap = plaque.Size.Y * 0.15f;
+        float room = plaque.Size.X * 0.9f - iconSize - gap;
+        int titleSize = Mathf.RoundToInt(plaque.Size.Y * 0.62f);
+        var titleFont = _titleLabel.GetThemeFont("font");
+        while (titleSize > 12 && titleFont.GetStringSize(_title, HorizontalAlignment.Left, -1, titleSize).X > room)
+            titleSize--;
+        _titleLabel.AddThemeFontSizeOverride("font_size", titleSize);
+        _titleLabel.AddThemeConstantOverride("outline_size", Mathf.Max(4, titleSize / 7));
+        _titleLabel.AddThemeConstantOverride("shadow_offset_y", Mathf.Max(2, titleSize / 14));
+        _titleIcon.CustomMinimumSize = new Vector2(iconSize, iconSize);
+        _titleRow.AddThemeConstantOverride("separation", Mathf.RoundToInt(gap));
+    }
+
+    /// <summary>The tall frame: 93% of the window high (plaque included), PortraitAspect wide, centred.
+    /// The nine-patch is drawn at PortraitWidth texture pixels and scaled, so its corners keep their look.</summary>
+    private void LayoutPortrait(Vector2 size)
+    {
+        float total = size.Y * 0.93f;
+        // total = frame height + plaque rise; frame width = aspect * frame height; scale = width / PortraitWidth.
+        float frameHeight = total / (1f + PlaqueRise * PortraitAspect / PortraitWidth);
+        float frameWidth = Mathf.Min(frameHeight * PortraitAspect, size.X * 0.92f);
+        float scale = frameWidth / PortraitWidth;
+        FrameScale = scale;
+        var origin = new Vector2((size.X - frameWidth) / 2f, size.Y * 0.035f + PlaqueRise * scale);
+        var frameSize = new Vector2(frameWidth, frameHeight);
+
+        if (_frame != null && _plaque?.Texture is { } plaqueTexture)
+        {
+            _frame.Position = origin;
+            _frame.Scale = new Vector2(scale, scale);
+            _frame.Size = frameSize / scale;
+            var plaqueSize = plaqueTexture.GetSize() * scale;
+            _plaque.Position = new Vector2(origin.X + (frameWidth - plaqueSize.X) / 2f, origin.Y - PlaqueRise * scale);
+            _plaque.Size = plaqueSize;
+            PlaceTitle(new Rect2(_plaque.Position + PortraitPlaqueText.Position * scale, PortraitPlaqueText.Size * scale));
+        }
+        else
+        {
+            PlaceTitle(new Rect2(origin - new Vector2(0f, 90f), new Vector2(frameWidth, 80f)));
+        }
+
+        var inset = PortraitParchmentInset * scale;
+        var parchment = new Rect2(origin + new Vector2(inset.X, inset.Y),
+            frameSize - new Vector2(inset.X + inset.Z, inset.Y + inset.W));
+        if (_fallbackCard != null)
+        {
+            _fallbackCard.Position = parchment.Position - new Vector2(20f, 20f);
+            _fallbackCard.Size = parchment.Size + new Vector2(40f, 40f);
+        }
+        Content.Position = parchment.Position;
+        Content.Size = parchment.Size;
+        int margin = Mathf.RoundToInt(18f * scale / 0.62f);
+        foreach (var side in new[] { "left", "right", "top", "bottom" })
+            Content.AddThemeConstantOverride($"margin_{side}", margin);
+
+        var corner = origin + new Vector2(frameWidth - PortraitCornerInset.X * scale, PortraitCornerInset.Y * scale);
+        _close.Position = corner - _close.Size / 2f;
+        BottomLeft.Visible = BottomLeft.GetChildCount() > 0;
+        BottomRight.Visible = BottomRight.GetChildCount() > 0;
     }
 
     /// <summary>The height pill buttons under the frame should have, for the current window.</summary>

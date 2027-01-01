@@ -50,22 +50,36 @@ public partial class SinglePlayerSetup : Control
     private Button _start = null!;
     private Button _back = null!;
 
+    private static readonly Color CaptionInk = new("#4a2810");
+    private static readonly Color BoxFace = new("#f9e6c4");
+    private static readonly Color BoxBorder = new("#e2c293");
+    private static readonly Color ValueFace = new("#fff6e3");
+    private static readonly Color ValueBorder = new("#c9a46e");
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _panel = new MenuPanel(MenuPanel.Kind.Single, "Single Player", "cards");
+        _panel = new MenuPanel(MenuPanel.Kind.Portrait, "Single Player", "cards");
         AddChild(_panel);
         _panel.ClosePressed += () => BackPressed?.Invoke();
 
-        // The parchment scrolls if the advanced options don't fit.
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _panel.Content.AddChild(scroll);
+        // The parchment: the options (scrolling if the advanced ones don't fit), then Start game and Back.
+        var page = new VBoxContainer();
+        page.AddThemeConstantOverride("separation", 10);
+        _panel.Content.AddChild(page);
+
+        var scroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        page.AddChild(scroll);
         var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        column.AddThemeConstantOverride("separation", 12);
+        column.AddThemeConstantOverride("separation", 8);
         scroll.AddChild(column);
 
         // ---- players ----
-        column.AddChild(MenuStyle.Caption("Players at the table"));
+        column.AddChild(Caption("Players at the table", 28));
 
         // One toggle button per player count; a ButtonGroup keeps exactly one pressed.
         var playerRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
@@ -82,7 +96,7 @@ public partial class SinglePlayerSetup : Control
                 ToggleMode = true,
                 ButtonGroup = group,
                 ButtonPressed = players == _players,
-                CustomMinimumSize = new Vector2(64f, 56f),
+                CustomMinimumSize = new Vector2(64f, 54f),
             };
             option.AddThemeFontSizeOverride("font_size", 28);
             option.Pressed += () => SetPlayers(players);
@@ -92,105 +106,145 @@ public partial class SinglePlayerSetup : Control
         _playersSummary = MenuStyle.Caption("", 20);
         MenuStyle.Colour(_playersSummary, MenuStyle.NoteColour);
         column.AddChild(_playersSummary);
-        column.AddChild(MenuStyle.Gap(16f));
 
         // ---- advanced options (collapsed by default) ----
-        _advancedToggle = MenuStyle.MenuButton("Show advanced options", width: 340f);
+        _advancedToggle = MenuStyle.MenuButton("Show advanced options", width: 400f);
         _advancedToggle.AddThemeFontSizeOverride("font_size", 20);
-        _advancedToggle.CustomMinimumSize = new Vector2(340f, 48f);
+        _advancedToggle.CustomMinimumSize = new Vector2(400f, 48f);
+        _advancedToggle.Icon = MenuStyle.Icon("chevron_down");
+        _advancedToggle.IconAlignment = HorizontalAlignment.Right;
+        _advancedToggle.ExpandIcon = true;
+        _advancedToggle.AddThemeConstantOverride("icon_max_width", 20);
+        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color" })
+            _advancedToggle.AddThemeColorOverride(state, MenuStyle.Ink);
         _advancedToggle.Pressed += ToggleAdvanced;
         column.AddChild(_advancedToggle);
 
         _advanced = new VBoxContainer
         {
             Visible = false,
-            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        _advanced.AddThemeConstantOverride("separation", 12);
+        _advanced.AddThemeConstantOverride("separation", 10);
         column.AddChild(_advanced);
-        _advanced.AddChild(MenuStyle.Gap(8f));
 
         // ---- deck ----
-        _advanced.AddChild(MenuStyle.Caption("Cards in deck"));
-
+        var deckBox = Section(_advanced, "Cards in deck");
         var deckRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         deckRow.AddThemeConstantOverride("separation", 12);
-        _advanced.AddChild(deckRow);
+        deckBox.AddChild(deckRow);
 
         _fewerCards = StepButton("-");
         _fewerCards.Pressed += () => StepDeck(-1);
         deckRow.AddChild(_fewerCards);
-
-        _deckCount = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            CustomMinimumSize = new Vector2(110f, 56f),
-        };
-        _deckCount.AddThemeFontSizeOverride("font_size", 40);
-        deckRow.AddChild(_deckCount);
-
+        _deckCount = ValueLabel(150f, 36);
+        deckRow.AddChild(Boxed(_deckCount));
         _moreCards = StepButton("+");
         _moreCards.Pressed += () => StepDeck(+1);
         deckRow.AddChild(_moreCards);
 
-        _deckNote = MenuStyle.Caption("", 20);
+        _deckNote = MenuStyle.Caption("", 18);
         MenuStyle.Colour(_deckNote, MenuStyle.NoteColour);
-        _advanced.AddChild(_deckNote);
-        _advanced.AddChild(MenuStyle.Gap(16f));
+        deckBox.AddChild(_deckNote);
 
         // ---- same-rank burn ----
-        _advanced.AddChild(MenuStyle.Caption("Burn the pile on"));
-
+        var burnBox = Section(_advanced, "Burn the pile on");
         var burnRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         burnRow.AddThemeConstantOverride("separation", 12);
-        _advanced.AddChild(burnRow);
+        burnBox.AddChild(burnRow);
 
         _shorterRun = StepButton("-");
         _shorterRun.Pressed += () => StepBurn(-1);
         burnRow.AddChild(_shorterRun);
-
-        _burnValue = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            CustomMinimumSize = new Vector2(220f, 56f),
-        };
-        _burnValue.AddThemeFontSizeOverride("font_size", 32);
-        burnRow.AddChild(_burnValue);
-
+        _burnValue = ValueLabel(250f, 30);
+        burnRow.AddChild(Boxed(_burnValue));
         _longerRun = StepButton("+");
         _longerRun.Pressed += () => StepBurn(+1);
         burnRow.AddChild(_longerRun);
 
-        _burnNote = MenuStyle.Caption("", 18);
+        _burnNote = MenuStyle.Caption("", 17);
+        _burnNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         MenuStyle.Colour(_burnNote, MenuStyle.NoteColour);
-        _advanced.AddChild(_burnNote);
+        burnBox.AddChild(_burnNote);
 
-        _advanced.AddChild(MenuStyle.Gap(24f));
-
-        // ---- start / back, under the frame ----
+        // ---- start / back, always in view at the bottom of the parchment ----
         _start = MenuStyle.PillButton("Start game", "play", MenuStyle.GoldPill);
+        _start.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _start.Pressed += () => StartPressed?.Invoke(_players, Rules);
-        _panel.BottomRight.AddChild(_start);
+        page.AddChild(_start);
 
         _back = MenuStyle.PillButton("Back", "back", MenuStyle.NavyPill);
+        _back.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _back.Pressed += () => BackPressed?.Invoke();
-        _panel.BottomLeft.AddChild(_back);
+        page.AddChild(_back);
 
-        _panel.Resized += SizeBottomButtons;
-        SizeBottomButtons();
+        _panel.Content.Resized += SizeButtons;
+        SizeButtons();
 
         SetPlayers(_players);
         _start.GrabFocus();
     }
 
-    private void SizeBottomButtons()
+    /// <summary>Start game and Back: three-quarters of the parchment wide.</summary>
+    private void SizeButtons()
     {
-        float h = _panel.BottomButtonHeight;
-        MenuStyle.SizePillIn(_back, MenuStyle.NavyPill, new Vector2(h * 2.9f, h));
-        MenuStyle.SizePillIn(_start, MenuStyle.GoldPill, new Vector2(h * 3.9f, h));
+        float width = Mathf.Max(_panel.Content.Size.X * 0.75f, 300f);
+        MenuStyle.SizePillIn(_start, MenuStyle.GoldPill, new Vector2(width, 64f));
+        MenuStyle.SizePillIn(_back, MenuStyle.NavyPill, new Vector2(width, 56f));
+    }
+
+    private static Label Caption(string text, int size)
+    {
+        var label = MenuStyle.Caption(text, size);
+        MenuStyle.Colour(label, CaptionInk);
+        return label;
+    }
+
+    /// <summary>A light rounded box on the parchment, holding one option, with its caption on top.</summary>
+    private static VBoxContainer Section(VBoxContainer parent, string caption)
+    {
+        var box = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var style = new StyleBoxFlat { BgColor = BoxFace, BorderColor = BoxBorder, AntiAliasing = true };
+        style.SetBorderWidthAll(3);
+        style.SetCornerRadiusAll(18);
+        style.ContentMarginLeft = style.ContentMarginRight = 14f;
+        style.ContentMarginTop = 8f;
+        style.ContentMarginBottom = 10f;
+        box.AddThemeStyleboxOverride("panel", style);
+        parent.AddChild(box);
+
+        var inner = new VBoxContainer();
+        inner.AddThemeConstantOverride("separation", 6);
+        box.AddChild(inner);
+        inner.AddChild(Caption(caption, 24));
+        return inner;
+    }
+
+    private static Label ValueLabel(float width, int fontSize)
+    {
+        var label = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            CustomMinimumSize = new Vector2(width, 0f),
+        };
+        label.AddThemeFontSizeOverride("font_size", fontSize);
+        MenuStyle.Colour(label, MenuStyle.Ink);
+        return label;
+    }
+
+    /// <summary>The value between - and +, in a cream rounded box.</summary>
+    private static PanelContainer Boxed(Label value)
+    {
+        var box = new PanelContainer { CustomMinimumSize = new Vector2(0f, 54f) };
+        var style = new StyleBoxFlat { BgColor = ValueFace, BorderColor = ValueBorder, AntiAliasing = true };
+        style.SetBorderWidthAll(3);
+        style.SetCornerRadiusAll(14);
+        style.ContentMarginLeft = style.ContentMarginRight = 8f;
+        box.AddThemeStyleboxOverride("panel", style);
+        box.AddChild(value);
+        return box;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -218,6 +272,7 @@ public partial class SinglePlayerSetup : Control
     {
         _advanced.Visible = !_advanced.Visible;
         _advancedToggle.Text = _advanced.Visible ? "Hide advanced options" : "Show advanced options";
+        _advancedToggle.Icon = MenuStyle.Icon(_advanced.Visible ? "chevron_up" : "chevron_down");
     }
 
     private void StepDeck(int step)
@@ -265,7 +320,7 @@ public partial class SinglePlayerSetup : Control
 
     private static Button StepButton(string text)
     {
-        var button = new Button { Text = text, CustomMinimumSize = new Vector2(56f, 56f) };
+        var button = new Button { Text = text, CustomMinimumSize = new Vector2(56f, 50f) };
         button.AddThemeFontSizeOverride("font_size", 32);
         return button;
     }

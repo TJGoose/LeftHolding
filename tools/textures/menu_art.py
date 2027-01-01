@@ -13,8 +13,11 @@ Outputs (assets/ui/menu/):
   chipmunk_hero.png  the chipmunk, cropped to its edges, at most 1000 px tall
   pane_tabs.png    the tabbed frame, with the leaves copied over from pane_single so the two match
   pane_single.png  the frame with one big parchment
+  frame_9.png      the single frame cut down to its corners and edges, for a NinePatchRect of any shape
+                   (margins FRAME_MARGINS), without the plaque
+  frame_plaque.png the plaque with its leaves, cut from the single frame, laid over frame_9's top edge
   icons/*.png      white icons drawn here (128 px): play, group, gear, power, info, back, reset, close,
-                   monitor, speaker, keyboard, cards
+                   monitor, speaker, keyboard, cards, chevron_up, chevron_down
 """
 import math
 from pathlib import Path
@@ -66,9 +69,30 @@ def leaves_onto_tabbed_pane():
     Image.fromarray(tabs).save(OUT / "pane_tabs.png")
 
 
+# frame_9: the single frame's outline (cropped to FRAME_BOX), keeping FRAME_KEEP px from each side; the
+# seams land on plain plank and parchment. Godot's NinePatchRect uses FRAME_MARGINS (MenuPanel.cs).
+FRAME_BOX = (120, 115, 1416, 1012)
+FRAME_KEEP = (240, 250)              # columns kept from the left and right, rows from the top and bottom
+PLAQUE_BOX = (355, 0, 1182, 208)     # plaque + leaves (down to the rail, above the parchment), in pane_single pixels
+
+
+def nine_slice_frame():
+    pane = Image.open(SRC / "pane_single.png").convert("RGBA")
+    box = pane.crop(FRAME_BOX)
+    kx, ky = FRAME_KEEP
+    w, h = box.size
+    frame = Image.new("RGBA", (2 * kx, 2 * ky), (0, 0, 0, 0))
+    for (sx, dx) in ((0, 0), (w - kx, kx)):
+        for (sy, dy) in ((0, 0), (h - ky, ky)):
+            frame.paste(box.crop((sx, sy, sx + kx, sy + ky)), (dx, dy))
+    frame.save(OUT / "frame_9.png")
+    pane.crop(PLAQUE_BOX).save(OUT / "frame_plaque.png")
+
+
 def art():
     OUT.mkdir(parents=True, exist_ok=True)
     leaves_onto_tabbed_pane()
+    nine_slice_frame()
     Image.open(SRC / "pane_single.png").convert("RGBA").save(OUT / "pane_single.png")
     Image.open(SRC / "background.png").convert("RGB").save(OUT / "background.jpg", quality=92)
     cropped(SRC / "title.png", max_w=1200).save(OUT / "title_sign.png")
@@ -252,8 +276,22 @@ def cards():
     finish(image, "cards")
 
 
+def chevrons():
+    for name, flip in (("chevron_down", False), ("chevron_up", True)):
+        image, draw, s = canvas()
+        w = int(0.16 * s)
+        pts = [(0.18 * s, 0.36 * s), (0.5 * s, 0.68 * s), (0.82 * s, 0.36 * s)]
+        draw.line(pts, fill=WHITE, width=w, joint="curve")
+        for x, y in pts:
+            draw.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=WHITE)
+        if flip:
+            image = image.transpose(Image.FLIP_TOP_BOTTOM)
+        finish(image, name)
+
+
 if __name__ == "__main__":
     art()
+    chevrons()
     for make in (play, group, gear, power, info, back, reset, close, monitor, speaker, keyboard, cards):
         make()
     print("WROTE", OUT)
