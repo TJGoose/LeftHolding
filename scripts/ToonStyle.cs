@@ -6,7 +6,7 @@ namespace LeftHolding.Game;
 /// Gives imported cartoon models (the chipmunks) their look in game. The .glb files carry plain colours
 /// and baked textures (tools/blender/export_assets.py); this swaps them for cel-shaded materials and
 /// turns the "Outline" surfaces (the inverted hull) into flat dark outlines. Matched by material name.
-/// Used on the chipmunks and the tree bar (room, table, stools). Not used on the turret, which is
+/// Used on the chipmunks and the stools. Not used on the turret, which is
 /// deliberately realistic. Emissive materials (bulbs, lanterns, window sky) are left as they are.
 /// </summary>
 public static class ToonStyle
@@ -72,6 +72,10 @@ public static class ToonStyle
         toon.Emission = toon.AlbedoColor * 0.35f;
         if (toon.AlbedoTexture is not null)
             toon.EmissionTexture = toon.AlbedoTexture;
+
+        // The chipmunk's eyes stay bright in any light, so the whites never turn grey in shadow.
+        if (source.ResourceName.Contains("Eyes"))
+            toon.Emission = new Color(0.9f, 0.9f, 0.9f) * toon.AlbedoColor;
 
         return toon;
     }
