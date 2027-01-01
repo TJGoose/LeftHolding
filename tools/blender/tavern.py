@@ -59,11 +59,34 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
+# The developer's changes to Meshy's room: the window between the door and the bar becomes plain wall
+# (a copy of the next solid bay, one bay along), and the two lanterns beside the door go, lights too.
+REMOVE = ("North · 1.3 · Window", "North · 1.3 · Window · removable leadlight",
+          "Wall lantern 3.4/11.8", "Wall lantern 5.7/11.8")
+REMOVE_LIGHTS = ("Wall lantern 3_4_11_8 glow", "Wall lantern 5_7_11_8 glow")
+FILL = (("North · 1.4 · Solid", (-3.0, 0.0, 0.0)),)     # copy, moved (Blender metres, source scale)
+
+
+def edit_room():
+    for name, offset in FILL:
+        source = bpy.data.objects[name]
+        copy = source.copy()
+        copy.name = name.replace("1.4", "1.3")
+        for collection in source.users_collection:
+            collection.objects.link(copy)
+        copy.location = source.location + Vector(offset)
+    for name in REMOVE:
+        o = bpy.data.objects.get(name)
+        if o is not None:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+
 def import_tavern():
     reset()
     bpy.ops.import_scene.gltf(filepath=str(SRC_GLB))
     for o in [o for o in bpy.data.objects if o.type == "CAMERA" or o.name.startswith("07 · Seated cameras")]:
         bpy.data.objects.remove(o, do_unlink=True)
+    edit_room()
     table = bpy.data.objects[TABLE_NAME]
     centre = table.matrix_world.translation.copy()
     centre.z = 0.0
@@ -187,6 +210,8 @@ def tscn_lights(centre):
         if 'type="OmniLight3D"' not in block:
             continue
         name = re.search(r'name="([^"]*)"', block).group(1)
+        if name in REMOVE_LIGHTS:
+            continue
         values = dict(re.findall(r"^(\w+) = (.+)$", block, re.M))
         pos = Vector(numbers(values["position"]))
         colour = numbers(values.get("light_color", "Color(1, 1, 1, 1)"))[:3]

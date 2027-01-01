@@ -13,8 +13,6 @@ public static class TavernLayout
 
     public static readonly Light[] Lights =
     {
-        new("Wall lantern 3_4_11_8 glow", new Vector3(-1.831f, 1.692f, -5.090f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Wall lantern 5_7_11_8 glow", new Vector3(-0.101f, 1.718f, -5.073f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
         new("Wall lantern 11_8_11_0 glow", new Vector3(4.636f, 1.743f, -2.016f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
         new("Wall lantern 0_2_7_2 glow", new Vector3(-4.048f, 1.751f, -2.016f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
         new("Wall lantern 0_2_2_9 glow", new Vector3(-4.048f, 1.718f, 3.024f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
