@@ -150,12 +150,16 @@ Later:
 
 | ID | Where | Notes | Status |
 |---|---|---|---|
-| UI-MENU | `scripts/MainMenu.cs`, `scripts/MenuSky.cs` | Title screen. Light-blue sky drawn in code (gradient, slowly turning sun rays, drifting clouds), the logo, the five chipmunks posed around it (pop in, then sway and bob), and chunky yellow buttons (`MenuStyle.FancyButton`: thick outline, block edge, grow + wobble on hover, sink when pressed). | 🟨 |
-| UI-MENU-LOGO | `assets/ui/menu/logo.png` | **Made by:** Claude (`tools/blender/render_menu.py logo`). "LEFT HOLDING" in extruded Archivo Black letters, each tilted a little, orange depth layer, red cartoon drips off the O and N; outlines drawn in 2D from an object-ID render. 1151×611, shown 700 px wide. | 🟨 |
+| UI-MENU | `scripts/MainMenu.cs`, `scripts/MenuStyle.cs` | Title screen, laid out like the developer's mockup (`art-source/menu/mockup.png`): the scene (UI-MENU-BG, covers the window, crops at the edges), the chipmunk on the rock (UI-MENU-HERO, pops in, then breathes), the sign top right (UI-MENU-SIGN, drops in, then breathes), and pill buttons drawn in code (`MenuStyle.PillButton`: gold Single Player, navy Multi Player (disabled, "Coming soon") and Settings, with icons; grow + wobble on hover, sink when pressed). Bottom left: round quit and about buttons (about = a small credits panel). Everything placed as fractions of the window. Preview (approximate, drawn outside Godot): `docs/previews/menu.png`. | 🟨 |
+| UI-MENU-BG | `assets/ui/menu/background.jpg` | **Made by:** the developer with an AI image tool (source `art-source/menu/background.png`). Treehouse, snowy mountain, pines, waterfall and lake, rock and fence. 1672×941 JPEG. | 🟨 |
+| UI-MENU-HERO | `assets/ui/menu/chipmunk_hero.png` | **Made by:** the developer with an AI image tool (source `art-source/menu/chipmunk.png`). Hands-on-hips chipmunk, transparent, cropped by `tools/textures/menu_art.py` (839×1000). | 🟨 |
+| UI-MENU-SIGN | `assets/ui/menu/title_sign.png` | **Made by:** the developer with an AI image tool (source `art-source/menu/title.png`). The "Left Holding" wooden sign with acorn and leaves, transparent, cropped (1200×611). | 🟨 |
+| UI-MENU-ICONS | `assets/ui/menu/icons/{play,group,gear,power,info}.png` | **Made by:** Claude (`tools/textures/menu_art.py`): plain white icons, 128 px, tinted in code. | 🟨 |
+| UI-MENU-LOGO | `assets/ui/menu/logo.png` | **Made by:** Claude (`tools/blender/render_menu.py logo`). The old extruded "LEFT HOLDING" logo; no longer used (the sign replaces it). | ⬜ |
 | UI-MENU-CAST | `assets/ui/menu/chipmunk_{chestnut_wave,honey_cheer,cocoa_cards,peaches_point,pebble_stack}.png` | **Rendered by:** Claude (`tools/blender/meshy_chipmunk.py menu`) from CHAR-CHIPMUNK (the developer's Meshy model, startled face): waving, cheering, holding a hand of cards, pointing at the title, nervously clutching a huge pile. Transparent, cropped. (File names are from the old cast so the menus pick them up unchanged.) | 🟨 |
 | UI-FONT-TITLE | `assets/ui/fonts/ArchivoBlack-Regular.ttf` | **Third-party:** Archivo Black by the Archivo Black Project Authors, **SIL Open Font License 1.1** (`assets/ui/fonts/OFL-ArchivoBlack.txt`, keep it alongside). Logo, titles, buttons, tabs, headings. Not AI-generated. | ✅ |
 | UI-FONT-BODY | `assets/ui/fonts/FiraSans-SemiBold.ttf` | **Third-party:** Fira Sans by The Mozilla Foundation and Telefonica S.A., **SIL Open Font License 1.1** (`assets/ui/fonts/OFL-FiraSans.txt`). Menu text (labels, notes, values). Not AI-generated. | ✅ |
-| UI-SETUP | `scripts/SinglePlayerSetup.cs`, `scripts/SettingsMenu.cs`, `scripts/MenuStyle.cs` | Sub-menus in the same cartoon style as the title screen: sky backdrop, chunky yellow title, cream card with a thick outline, block buttons, and `MenuStyle.CartoonTheme` styling every control (drop-downs, on/off pill switches, sliders with round knobs, tabs, scroll bars, tooltips). Switch/knob/arrow icons are drawn in code. Setup has Chestnut waving and Honey cheering; Settings has Cocoa and Peaches pointing at the card. | 🟨 |
+| UI-SETUP | `scripts/SinglePlayerSetup.cs`, `scripts/SettingsMenu.cs`, `scripts/MenuStyle.cs` | Sub-menus in the same cartoon style as the title screen: sky backdrop, chunky yellow title, cream card with a thick outline, block buttons, and `MenuStyle.CartoonTheme` styling every control (drop-downs, on/off pill switches, sliders with round knobs, tabs, scroll bars, tooltips). Switch/knob/arrow icons are drawn in code. Setup has Chestnut waving and Honey cheering; Settings has Cocoa and Peaches pointing at the card. (Still the sky backdrop; the title screen now uses the developer's scene.) | 🟨 |
 | UI-SPLATTER | `assets/ui/splatter.png` | **Made by:** Claude (`tools/textures/splatter.py`). 1600×900 transparent cartoon red splats with drips; slaps onto the screen when you're shot, slides down and fades (`Hud.Splatter`). | 🟨 |
 | UI-FONT | `assets/ui/` | Title and body fonts (check the licence allows commercial use). | ⬜ |
 | UI-POPUP | `scripts/PowerPopup.cs` | Centre-screen power-card notice (title + one line, pops in and fades in ~1 s). Currently a dark rounded panel with amber text; could become per-card artwork/icons. | ⬜ |
@@ -176,9 +180,11 @@ The store-page note is written from this list.
   with Meshy AI, optimised and scaled by Claude. The mushroom stools by Claude. Also the older tree bar room
   and stump table by Claude (not used in game now).
 - Card art: all number and power faces, the back and the hidden face (`assets/cards/`).
-- UI art: the screen splatter (`assets/ui/splatter.png`), the main-menu logo and the posed chipmunk
-  images (`assets/ui/menu/`). (The menu's sky, clouds, rays and buttons are drawn by code, and the font
-  is a third-party OFL font: neither is AI-generated art.)
+- UI art: the title screen's scene, chipmunk and "Left Holding" sign (`assets/ui/menu/background.jpg`,
+  `chipmunk_hero.png`, `title_sign.png`): generated by the developer with an AI image tool. The screen
+  splatter (`assets/ui/splatter.png`), the menu icons (`assets/ui/menu/icons/`) and the posed chipmunk
+  images used on the sub-menus (`assets/ui/menu/chipmunk_*.png`) by Claude. (The sub-menus' sky and all
+  buttons are drawn by code, and the fonts are third-party OFL fonts: neither is AI-generated art.)
 - Sound effects: turret servo, stop, click and shot (`assets/audio/turret_*.wav`).
 - Concept/preview renders in `docs/previews/` (not shipped in the game).
 

@@ -16,3 +16,4 @@ AI-generated, so on the Steam AI disclosure list).
 | `chipmunk_neutral/` | `..._generate_low_poly_1.fbx` (neutral low-poly, T-pose, no colour) and `texture/` (the same sculpt in high-poly with its colour texture). | Not used yet (face morphs postponed) |
 | `chipmunk_meshy*/` | Earlier Meshy models (Cheerful, smile, startled high-poly). | Not used now |
 | `tavern/` | `tavern.glb` + `tavern.tscn`: Meshy's Godot export of the tavern (room, embedded textures, lights, environment, 24 reference cameras). | `tools/blender/tavern.py` -> `assets/environment/tavern.glb`, `tavern_table.glb`, `scripts/TavernLayout.cs` |
+| `menu/` | `background.png`, `chipmunk.png`, `title.png`: the developer's title screen art (AI image tool); `mockup.png`: the agreed layout. | `tools/textures/menu_art.py` -> `assets/ui/menu/` |
