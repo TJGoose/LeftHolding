@@ -163,8 +163,10 @@ public partial class SinglePlayerSetup : Control
         _longerRun.Pressed += () => StepBurn(+1);
         burnRow.AddChild(_longerRun);
 
+        // Wraps onto a second line if it must: it needs the box's full width, or it wraps after every letter.
         _burnNote = MenuStyle.Caption("", 17);
         _burnNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _burnNote.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         MenuStyle.Colour(_burnNote, MenuStyle.NoteColour);
         burnBox.AddChild(_burnNote);
 

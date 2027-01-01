@@ -237,6 +237,7 @@ public partial class MainMenu : Control
         {
             var label = MenuStyle.Caption(line, 22);
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill; // wrapping needs the width, or it wraps after every letter
             label.HorizontalAlignment = HorizontalAlignment.Center;
             column.AddChild(label);
         }

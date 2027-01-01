@@ -27,10 +27,10 @@ public partial class MenuPanel : Control
     // Where things are in the frame images (pixels of the 1536 x 1024 art).
     private static readonly Rect2 TabsParchment = new(484f, 218f, 946f, 708f);
     private static readonly Rect2 TabsColumn = new(108f, 228f, 356f, 690f);
-    private static readonly Rect2 TabsPlaque = new(470f, 24f, 600f, 116f);
+    private static readonly Rect2 TabsPlaque = new(470f, 40f, 600f, 116f);
     private static readonly Vector2 TabsCorner = new(1462f, 172f);
     private static readonly Rect2 SingleParchment = new(190f, 215f, 1156f, 712f);
-    private static readonly Rect2 SinglePlaque = new(500f, 24f, 530f, 116f);
+    private static readonly Rect2 SinglePlaque = new(500f, 40f, 530f, 116f);
     private static readonly Vector2 SingleCorner = new(1372f, 172f);
 
     // The portrait frame (frame_9.png / frame_plaque.png, tools/textures/menu_art.py), in their pixels.
@@ -41,7 +41,7 @@ public partial class MenuPanel : Control
     private const float PortraitAspect = 0.83f;                   // frame width / height on screen
     private static readonly Vector4 PortraitParchmentInset = new(70f, 100f, 70f, 82f);   // left, top, right, bottom
     private const float PlaqueRise = 115f;                        // how far the plaque sticks up over the frame
-    private static readonly Rect2 PortraitPlaqueText = new(145f, 24f, 530f, 116f);       // in frame_plaque.png
+    private static readonly Rect2 PortraitPlaqueText = new(145f, 40f, 530f, 116f);       // in frame_plaque.png (text sits a little low: the letters look high when centred)
     private static readonly Vector2 PortraitCornerInset = new(44f, 57f);                 // from the top-right
 
     private readonly Kind _kind;
