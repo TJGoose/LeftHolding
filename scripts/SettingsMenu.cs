@@ -6,17 +6,31 @@ using Godot;
 namespace LeftHolding.Game;
 
 /// <summary>
-/// Settings screen: General, Graphics and Audio tabs. Changes apply as soon as they're made and are
-/// saved when leaving the screen (Back or Esc). "Restore defaults" resets the tab that's showing.
-/// Built in code like the other menus, in the shared cartoon style (<see cref="MenuStyle"/>).
+/// Settings screen: General, Graphics, Audio and Controls tabs, in the wooden frame (<see cref="MenuPanel"/>).
+/// Changes apply as soon as they're made and are saved when leaving the screen (Back, the close button
+/// or Esc). "Reset Defaults" resets the tab that's showing.
 /// </summary>
 public partial class SettingsMenu : Control
 {
-    private const float LabelWidth = 380f;
-    private const float ControlWidth = 360f;
+    private const float LabelWidth = 250f;
+    private const float ControlWidth = 300f;
+    private const float TabRoundness = 0.22f;
 
+    private static readonly (string Title, string Icon)[] Tabs =
+    {
+        ("General", "gear"),
+        ("Graphics", "monitor"),
+        ("Audio", "speaker"),
+        ("Controls", "keyboard"),
+    };
 
-    private TabContainer _tabs = null!;
+    private MenuPanel _panel = null!;
+    private Control _pageHost = null!;
+    private readonly List<Control> _pages = new();
+    private readonly List<Button> _tabButtons = new();
+    private int _current;
+    private Button _back = null!;
+    private Button _reset = null!;
     private OptionButton? _windowSize;
     private Vector2I[] _windowSizes = Array.Empty<Vector2I>();
 
@@ -27,43 +41,86 @@ public partial class SettingsMenu : Control
 
     public override void _Ready()
     {
-        var column = MenuStyle.BuildScreen(this, "SETTINGS");
-        MenuStyle.AddCharacter(this, "chipmunk_cocoa_cards", new Vector2(0.1f, 0.98f), 300f, mirror: true);
-        MenuStyle.AddCharacter(this, "chipmunk_peaches_point", new Vector2(0.905f, 0.98f), 300f, mirror: true,
-            phase: 1.2f, delay: 0.3f);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _panel = new MenuPanel(MenuPanel.Kind.Tabs, "Settings", "gear");
+        AddChild(_panel);
+        _panel.ClosePressed += Leave;
 
-        _tabs = new TabContainer { CustomMinimumSize = new Vector2(LabelWidth + ControlWidth + 120f, 500f) };
-        _tabs.AddThemeFontSizeOverride("font_size", 24);
-        column.AddChild(_tabs);
+        _pageHost = new Control();
+        _panel.Content.AddChild(_pageHost);
+
+        for (int i = 0; i < Tabs.Length; i++)
+        {
+            int index = i;
+            var tab = MenuStyle.PillButton(Tabs[i].Title, Tabs[i].Icon, MenuStyle.NavyPill);
+            tab.Pressed += () => ShowPage(index);
+            _panel.TabColumn!.AddChild(tab);
+            _tabButtons.Add(tab);
+        }
+        _panel.TabColumn!.Resized += SizeTabs;
+
+        _back = MenuStyle.PillButton("Back", "back", MenuStyle.NavyPill);
+        _back.Pressed += Leave;
+        _panel.BottomLeft.AddChild(_back);
+
+        _reset = MenuStyle.PillButton("Reset Defaults", "reset", MenuStyle.GreenPill, "Reset the settings on this tab");
+        _reset.Pressed += RestoreDefaults;
+        _panel.BottomRight.AddChild(_reset);
+
+        _panel.Resized += SizeBottomButtons;
+        SizeBottomButtons();
+
         BuildTabs();
+        _back.GrabFocus();
+    }
 
-        column.AddChild(MenuStyle.Gap(12f));
+    private void SizeTabs()
+    {
+        var column = _panel.TabColumn!.Size;
+        var size = new Vector2(column.X, Mathf.Min(column.Y * 0.15f, 96f));
+        for (int i = 0; i < _tabButtons.Count; i++)
+        {
+            var tab = _tabButtons[i];
+            MenuStyle.SizePillIn(tab, i == _current ? MenuStyle.GoldPill : MenuStyle.NavyPill, size, TabRoundness);
+            // Tabs are narrow: smaller lettering and side margins than a full pill, text to the left.
+            tab.Alignment = HorizontalAlignment.Left;
+            tab.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(size.Y * 0.32f));
+            tab.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(size.Y * 0.44f));
+            foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
+            {
+                var box = (StyleBoxFlat)tab.GetThemeStylebox(state);
+                box.ContentMarginLeft = size.Y * 0.24f;
+                box.ContentMarginRight = size.Y * 0.18f;
+            }
+        }
+    }
 
-        var buttons = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        buttons.AddThemeConstantOverride("separation", 16);
-        column.AddChild(buttons);
+    private void SizeBottomButtons()
+    {
+        float h = _panel.BottomButtonHeight;
+        MenuStyle.SizePillIn(_back, MenuStyle.NavyPill, new Vector2(h * 2.9f, h));
+        MenuStyle.SizePillIn(_reset, MenuStyle.GreenPill, new Vector2(h * 4.3f, h));
+    }
 
-        var reset = MenuStyle.MenuButton("Restore defaults", "Reset the settings on this tab");
-        reset.Pressed += RestoreDefaults;
-        buttons.AddChild(reset);
-
-        var back = MenuStyle.MenuButton("Back");
-        back.Pressed += Leave;
-        buttons.AddChild(back);
-
-        back.GrabFocus();
+    private void ShowPage(int index)
+    {
+        _current = Math.Clamp(index, 0, _pages.Count - 1);
+        for (int i = 0; i < _pages.Count; i++)
+            _pages[i].Visible = i == _current;
+        SizeTabs();
+        StopCapture();
     }
 
     // ---- tabs ---------------------------------------------------------------------------------
 
     private void BuildTabs()
     {
-        int current = Math.Max(_tabs.CurrentTab, 0);
-        foreach (var child in _tabs.GetChildren())
+        foreach (var page in _pages)
         {
-            _tabs.RemoveChild(child);
-            child.QueueFree();
+            _pageHost.RemoveChild(page);
+            page.QueueFree();
         }
+        _pages.Clear();
 
         _bindButtons.Clear();
         _capturing = null;
@@ -71,8 +128,9 @@ public partial class SettingsMenu : Control
         BuildGeneral(Page("General"));
         BuildGraphics(Page("Graphics"));
         BuildAudio(Page("Audio"));
+        BuildControls(Page("Controls"));
 
-        _tabs.CurrentTab = Math.Min(current, _tabs.GetTabCount() - 1);
+        ShowPage(_current);
     }
 
     private void BuildGeneral(VBoxContainer page)
@@ -94,7 +152,11 @@ public partial class SettingsMenu : Control
             "The list of moves in the bottom-left corner (click its header to open it).");
         Row(page, "Show controls reminder", Toggle(GameSettings.ShowControlsHint, on => GameSettings.ShowControlsHint = on));
 
-        Heading(page, "Controls");
+    }
+
+    private void BuildControls(VBoxContainer page)
+    {
+        Heading(page, "Keys");
         foreach (var binding in InputActions.Rebindable)
         {
             var button = new Button { Text = InputActions.KeyName(binding.Action), TooltipText = "Click, then press a key. Esc cancels." };
@@ -105,6 +167,7 @@ public partial class SettingsMenu : Control
         }
 
         // Fixed controls, shown so the list is complete.
+        Heading(page, "Mouse");
         Row(page, "Select / flip cards", FixedValue("Left click"));
         Row(page, "Look around", FixedValue("Hold right mouse"));
     }
@@ -290,11 +353,10 @@ public partial class SettingsMenu : Control
 
     private void RestoreDefaults()
     {
-        switch (_tabs.CurrentTab)
+        switch (_current)
         {
             case 0:
                 GameSettings.ResetGeneral();
-                InputActions.ResetToDefaults();
                 break;
             case 1:
                 GameSettings.ResetGraphics();
@@ -304,6 +366,9 @@ public partial class SettingsMenu : Control
             case 2:
                 GameSettings.ResetAudio();
                 GameSettings.ApplyAudio();
+                break;
+            case 3:
+                InputActions.ResetToDefaults();
                 break;
         }
 
@@ -322,22 +387,34 @@ public partial class SettingsMenu : Control
     private VBoxContainer Page(string title)
     {
         var scroll = new ScrollContainer { Name = title, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _tabs.AddChild(scroll);
+        _pageHost.AddChild(scroll);
+        scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _pages.Add(scroll);
 
         var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        foreach (var side in new[] { "left", "right", "top", "bottom" })
-            margin.AddThemeConstantOverride($"margin_{side}", 24);
+        margin.AddThemeConstantOverride("margin_right", 14); // room for the scroll bar
         scroll.AddChild(margin);
 
         var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         list.AddThemeConstantOverride("separation", 10);
         margin.AddChild(list);
+
+        var heading = new Label { Text = title };
+        MenuStyle.Colour(heading, PageTitleColour);
+        if (MenuStyle.DisplayFont is { } font)
+            heading.AddThemeFontOverride("font", font);
+        heading.AddThemeFontSizeOverride("font_size", 36);
+        list.AddChild(heading);
         return list;
     }
 
+    private static readonly Color PageTitleColour = new("#5a2e12");
+    private static readonly Color RowFace = new("#f9e6c4");
+    private static readonly Color RowBorder = new("#e2c293");
+
     private static void Heading(VBoxContainer page, string text)
     {
-        if (page.GetChildCount() > 0)
+        if (page.GetChildCount() > 1)
             page.AddChild(MenuStyle.Gap(8f));
 
         var label = new Label { Text = text.ToUpperInvariant() };
@@ -349,10 +426,22 @@ public partial class SettingsMenu : Control
         page.AddChild(new HSeparator());
     }
 
+    /// <summary>A setting: a light rounded strip with its name on the left and its control on the right.</summary>
     private static void Row(VBoxContainer page, string text, Control control, string? tooltip = null)
     {
+        var strip = new PanelContainer { TooltipText = tooltip ?? "", MouseFilter = MouseFilterEnum.Pass };
+        var box = new StyleBoxFlat { BgColor = RowFace, BorderColor = RowBorder, AntiAliasing = true };
+        box.SetBorderWidthAll(3);
+        box.SetCornerRadiusAll(14);
+        box.ContentMarginLeft = 16f;
+        box.ContentMarginRight = 12f;
+        box.ContentMarginTop = 6f;
+        box.ContentMarginBottom = 6f;
+        strip.AddThemeStyleboxOverride("panel", box);
+
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 16);
+        strip.AddChild(row);
 
         var label = new Label
         {
@@ -360,15 +449,17 @@ public partial class SettingsMenu : Control
             CustomMinimumSize = new Vector2(LabelWidth, 0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             VerticalAlignment = VerticalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
             TooltipText = tooltip ?? "",
             MouseFilter = MouseFilterEnum.Pass,
         };
         row.AddChild(label);
 
         control.CustomMinimumSize = new Vector2(ControlWidth, 44f);
+        control.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         control.TooltipText = tooltip ?? control.TooltipText;
         row.AddChild(control);
-        page.AddChild(row);
+        page.AddChild(strip);
     }
 
     /// <summary>Drop-down. Edits notify <see cref="GameSettings.Changed"/> after <paramref name="onSelected"/>.</summary>

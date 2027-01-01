@@ -4,25 +4,35 @@ using Godot;
 namespace LeftHolding.Game;
 
 /// <summary>
-/// Title screen: a light-blue cartoon sky (<see cref="MenuSky"/>), the "LEFT HOLDING" logo, the chipmunk
-/// cast in poses around it, and chunky buttons (<see cref="MenuStyle.FancyButton"/>): Single Player,
-/// Multi Player (coming soon), Settings. Art: assets/ui/menu/ (tools/blender/render_menu.py). Anything
-/// missing is just left out (the logo falls back to plain text).
+/// Title screen, laid out like the developer's art (art-source/menu/mockup.png): the scene behind
+/// (background.jpg, scaled to cover the window), the chipmunk standing on the rock on the left, the wooden
+/// "Left Holding" sign top right, and under it the buttons: Single Player (gold), Multi Player (coming
+/// soon) and Settings (navy). Bottom left: quit and about. Art: assets/ui/menu/ (tools/textures/menu_art.py).
+///
+/// Everything is placed as a fraction of the window, so it keeps the same layout at any size; the
+/// background crops at the edges rather than stretching. Missing art is left out (the sign falls back to
+/// plain text, the background to the cartoon sky).
 /// </summary>
 public partial class MainMenu : Control
 {
-    /// <summary>
-    /// The cast: image, where its feet go (fraction of the screen), height in pixels, whether to mirror
-    /// it so it faces the middle, and its idle-bob phase.
-    /// </summary>
-    private static readonly (string File, Vector2 Feet, float Height, bool Mirror, float Phase)[] Cast =
-    {
-        ("chipmunk_peaches_point", new Vector2(0.15f, 0.56f), 320f, false, 0.0f),  // pointing at the title
-        ("chipmunk_honey_cheer", new Vector2(0.86f, 0.56f), 320f, false, 0.6f),
-        ("chipmunk_cocoa_cards", new Vector2(0.09f, 0.985f), 300f, true, 1.3f),
-        ("chipmunk_chestnut_wave", new Vector2(0.25f, 0.985f), 280f, true, 2.1f),
-        ("chipmunk_pebble_stack", new Vector2(0.84f, 0.985f), 320f, false, 2.8f),  // left holding the cards
-    };
+    // Layout, as fractions of the window (measured off the mockup).
+    private const float ChipmunkFeetX = 0.255f;
+    private const float ChipmunkFeetY = 0.865f;
+    private const float ChipmunkHeight = 0.52f;   // of the window height
+    private const float SignCentreX = 0.745f;
+    private const float SignTop = 0.06f;
+    private const float SignMaxWidth = 0.31f;     // of the window width
+    private const float SignMaxHeight = 0.27f;    // of the window height
+    private const float ButtonsCentreX = 0.745f;
+    private const float ButtonWidth = 0.224f;      // of the window width
+    private const float ButtonHeight = 0.078f;    // of the window height
+    private static readonly float[] ButtonCentresY = { 0.43f, 0.525f, 0.62f };
+
+    private TextureRect? _chipmunk;
+    private Control? _sign;
+    private readonly (Button Button, MenuStyle.PillColours Colours)[] _pills = new (Button, MenuStyle.PillColours)[3];
+    private HBoxContainer _corner = null!;
+    private Control? _about;
 
     /// <summary>Raised when Single Player is pressed.</summary>
     public event Action? SinglePlayerPressed;
@@ -33,83 +43,212 @@ public partial class MainMenu : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        Theme = MenuStyle.CartoonTheme; // tooltips etc.
-        AddChild(new MenuSky());
+        Theme = MenuStyle.CartoonTheme; // tooltips, the about panel
 
-        AddLogo();
+        AddBackground();
+        AddChipmunk();
+        AddSign();
 
-        float delay = 0.25f;
-        foreach (var (file, feet, height, mirror, phase) in Cast)
+        var singlePlayer = MenuStyle.PillButton("Single Player", "play", MenuStyle.GoldPill);
+        singlePlayer.Pressed += () => SinglePlayerPressed?.Invoke();
+        // Not wired up yet.
+        var multiPlayer = MenuStyle.PillButton("Multi Player", "group", MenuStyle.NavyPill, "Coming soon");
+        multiPlayer.Disabled = true;
+        var settings = MenuStyle.PillButton("Settings", "gear", MenuStyle.NavyPill);
+        settings.Pressed += () => SettingsPressed?.Invoke();
+        _pills[0] = (singlePlayer, MenuStyle.GoldPill);
+        _pills[1] = (multiPlayer, MenuStyle.NavyPill);
+        _pills[2] = (settings, MenuStyle.NavyPill);
+        for (int i = 0; i < _pills.Length; i++)
         {
-            MenuStyle.AddCharacter(this, file, feet, height, mirror, phase, delay);
-            delay += 0.08f;
+            var button = _pills[i].Button;
+            AddChild(button);
+            PopIn(button, 0.35 + 0.08 * i);
         }
 
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 22);
-        AddChild(column);
-        MenuStyle.Place(column, new Vector2(0.5f, 0.47f), new Vector2(MenuStyle.FancyButtonWidth, 0f), alignTop: true);
+        _corner = new HBoxContainer();
+        _corner.AddThemeConstantOverride("separation", 18);
+        AddChild(_corner);
+        var quit = MenuStyle.RoundIconButton("power", "Quit");
+        quit.Pressed += () => GetTree().Quit();
+        var about = MenuStyle.RoundIconButton("info", "About");
+        about.Pressed += ShowAbout;
+        _corner.AddChild(quit);
+        _corner.AddChild(about);
 
-        var singlePlayer = MenuStyle.FancyButton("Single Player");
-        singlePlayer.Pressed += () => SinglePlayerPressed?.Invoke();
-        column.AddChild(singlePlayer);
-
-        // Not wired up yet.
-        var multiPlayer = MenuStyle.FancyButton("Multi Player", "Coming soon");
-        multiPlayer.Disabled = true;
-        column.AddChild(multiPlayer);
-
-        var settings = MenuStyle.FancyButton("Settings");
-        settings.Pressed += () => SettingsPressed?.Invoke();
-        column.AddChild(settings);
-
+        Resized += Layout;
+        Layout();
         singlePlayer.GrabFocus();
     }
 
-    /// <summary>The title logo, dropping in with a bounce and then gently breathing.</summary>
-    private void AddLogo()
+    private void AddBackground()
     {
-        const string path = MenuStyle.MenuArt + "logo.png";
-        if (!ResourceLoader.Exists(path))
+        const string path = MenuStyle.MenuArt + "background.jpg";
+        if (MenuStyle.LoadTexture(path) == null)
         {
-            var title = MenuStyle.Title("LEFT HOLDING");
-            AddChild(title);
-            MenuStyle.Place(title, new Vector2(0.5f, 0.05f), new Vector2(900f, 140f), alignTop: true);
+            AddChild(new MenuSky());
             return;
         }
 
-        var texture = GD.Load<Texture2D>(path);
-        const float width = 700f;
-        float height = width * texture.GetHeight() / texture.GetWidth();
-        var logo = new TextureRect
+        var background = new TextureRect
         {
-            Texture = texture,
+            Texture = MenuStyle.LoadTexture(path),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        AddChild(logo);
-        MenuStyle.Place(logo, new Vector2(0.5f, 0.03f), new Vector2(width, height), alignTop: true);
-        logo.PivotOffset = new Vector2(width / 2f, height / 2f);
+        AddChild(background);
+        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+    }
 
-        // Drop in from above with a bounce...
-        float restTop = logo.OffsetTop;
-        logo.OffsetTop -= 500f;
-        logo.OffsetBottom -= 500f;
-        var drop = CreateTween().SetParallel();
-        drop.TweenProperty(logo, "offset_top", restTop, 0.7)
-            .SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
-        drop.TweenProperty(logo, "offset_bottom", restTop + height, 0.7)
-            .SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
+    /// <summary>The chipmunk on the rock: pops up from its feet.</summary>
+    private void AddChipmunk()
+    {
+        const string path = MenuStyle.MenuArt + "chipmunk_hero.png";
+        if (MenuStyle.LoadTexture(path) == null)
+            return;
 
-        // ...then breathe.
-        drop.Chain().TweenCallback(Callable.From(() =>
+        _chipmunk = new TextureRect
         {
-            var breathe = logo.CreateTween().SetLoops();
-            breathe.TweenProperty(logo, "scale", new Vector2(1.03f, 1.03f), 1.4)
-                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-            breathe.TweenProperty(logo, "scale", Vector2.One, 1.4)
-                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        }));
+            Texture = MenuStyle.LoadTexture(path),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Scale = Vector2.Zero,
+        };
+        AddChild(_chipmunk);
+
+        var pop = _chipmunk.CreateTween();
+        pop.TweenInterval(0.15);
+        pop.TweenProperty(_chipmunk, "scale", Vector2.One, 0.5)
+            .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+    }
+
+    /// <summary>The wooden sign: pops in with a bounce.</summary>
+    private void AddSign()
+    {
+        const string path = MenuStyle.MenuArt + "title_sign.png";
+        if (MenuStyle.LoadTexture(path) != null)
+        {
+            _sign = new TextureRect
+            {
+                Texture = MenuStyle.LoadTexture(path),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+        }
+        else
+        {
+            _sign = MenuStyle.Title("LEFT HOLDING");
+        }
+        AddChild(_sign);
+
+        _sign.Scale = new Vector2(0.3f, 0.3f);
+        _sign.Modulate = new Color(1f, 1f, 1f, 0f);
+        var drop = _sign.CreateTween().SetParallel();
+        drop.TweenProperty(_sign, "scale", Vector2.One, 0.7).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
+        drop.TweenProperty(_sign, "modulate:a", 1f, 0.25);
+    }
+
+    private static void PopIn(Control control, double delay)
+    {
+        control.Modulate = new Color(1f, 1f, 1f, 0f);
+        var pop = control.CreateTween();
+        pop.TweenInterval(delay);
+        pop.TweenProperty(control, "modulate:a", 1f, 0.3);
+    }
+
+    /// <summary>Places everything for the current window size.</summary>
+    private void Layout()
+    {
+        var size = Size;
+        if (size.X < 1f || size.Y < 1f)
+            return;
+
+        if (_chipmunk?.Texture is { } chipmunk)
+        {
+            float h = size.Y * ChipmunkHeight;
+            float w = h * chipmunk.GetWidth() / chipmunk.GetHeight();
+            _chipmunk.Position = new Vector2(size.X * ChipmunkFeetX - w / 2f, size.Y * ChipmunkFeetY - h);
+            _chipmunk.Size = new Vector2(w, h);
+            _chipmunk.PivotOffset = new Vector2(w / 2f, h); // squash from the feet
+        }
+
+        if (_sign is TextureRect { Texture: { } sign })
+        {
+            float w = size.X * SignMaxWidth;
+            float h = w * sign.GetHeight() / sign.GetWidth();
+            if (h > size.Y * SignMaxHeight)
+            {
+                h = size.Y * SignMaxHeight;
+                w = h * sign.GetWidth() / sign.GetHeight();
+            }
+            _sign.Position = new Vector2(size.X * SignCentreX - w / 2f, size.Y * SignTop);
+            _sign.Size = new Vector2(w, h);
+            _sign.PivotOffset = new Vector2(w / 2f, h / 2f);
+        }
+        else if (_sign != null)
+        {
+            var box = new Vector2(size.X * SignMaxWidth, size.Y * SignMaxHeight);
+            _sign.Position = new Vector2(size.X * SignCentreX - box.X / 2f, size.Y * SignTop);
+            _sign.Size = box;
+            _sign.PivotOffset = box / 2f;
+        }
+
+        var pill = new Vector2(size.X * ButtonWidth, size.Y * ButtonHeight);
+        for (int i = 0; i < _pills.Length; i++)
+        {
+            var centre = new Vector2(size.X * ButtonsCentreX, size.Y * ButtonCentresY[i]);
+            MenuStyle.SizePill(_pills[i].Button, _pills[i].Colours, new Rect2(centre - pill / 2f, pill));
+        }
+
+        _corner.Position = new Vector2(size.X * 0.025f, size.Y - 64f - size.Y * 0.035f);
+    }
+
+    /// <summary>A small panel over the menu: what the game is, and the credits the licences ask for.</summary>
+    private void ShowAbout()
+    {
+        if (_about != null)
+            return;
+
+        var shade = new ColorRect { Color = new Color(0f, 0f, 0f, 0.45f) };
+        AddChild(shade);
+        shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _about = shade;
+
+        var card = new PanelContainer();
+        card.AddThemeStyleboxOverride("panel", MenuStyle.Block(MenuStyle.Cream, edge: 10f, radius: 30, borderWidth: 6));
+        shade.AddChild(card);
+        MenuStyle.Place(card, new Vector2(0.5f, 0.2f), new Vector2(640f, 0f), alignTop: true);
+
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 12);
+        card.AddChild(column);
+
+        var title = MenuStyle.Title("Left Holding", 48);
+        column.AddChild(title);
+        foreach (var line in new[]
+                 {
+                     "A cartoon card game where the last one holding cards loses.",
+                     "Made with the Godot Engine (MIT licence).",
+                     "Fonts: Archivo Black and Fira Sans (SIL Open Font License).",
+                 })
+        {
+            var label = MenuStyle.Caption(line, 22);
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill; // wrapping needs the width, or it wraps after every letter
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            column.AddChild(label);
+        }
+
+        var close = MenuStyle.MenuButton("Close");
+        close.Pressed += () =>
+        {
+            shade.QueueFree();
+            _about = null;
+        };
+        column.AddChild(close);
+        close.GrabFocus();
     }
 }

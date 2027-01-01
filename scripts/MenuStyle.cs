@@ -144,6 +144,167 @@ public static class MenuStyle
         return button;
     }
 
+    // ---- title screen pills ----------------------------------------------------------------------
+
+    /// <summary>Colours for a title-screen pill: face (normal / hover / pressed), rim, the edge under it,
+    /// and the dark outline round the white lettering.</summary>
+    public sealed record PillColours(Color Face, Color Hover, Color Pressed, Color Rim, Color Edge, Color TextOutline);
+
+    /// <summary>Gold: the main action (Single Player).</summary>
+    public static readonly PillColours GoldPill = new(
+        new Color("#f9b10f"), new Color("#ffc53a"), new Color("#e39b06"),
+        new Color("#ffe06a"), new Color("#a85a06"), new Color("#6b3505"));
+
+    /// <summary>Red: the close button on the sub-menu frames.</summary>
+    public static readonly PillColours RedPill = new(
+        new Color("#e0352b"), new Color("#f04a3e"), new Color("#c42a21"),
+        new Color("#f6d9a8"), new Color("#6e1a12"), new Color("#5a120c"));
+
+    /// <summary>Green: Reset Defaults.</summary>
+    public static readonly PillColours GreenPill = new(
+        new Color("#4cae2a"), new Color("#5fc236"), new Color("#3d9521"),
+        new Color("#a6e26a"), new Color("#27610f"), new Color("#1d4a0b"));
+
+    /// <summary>Navy: everything else on the title screen.</summary>
+    public static readonly PillColours NavyPill = new(
+        new Color("#34476b"), new Color("#41598a"), new Color("#2a3a58"),
+        new Color("#22304a"), new Color("#141c2e"), new Color("#141c2e"));
+
+    /// <summary>
+    /// A rounded title-screen button with an icon on the left and white lettering, as in the title screen
+    /// art. Size it with <see cref="SizePill"/> (the lettering and icon follow its height).
+    /// </summary>
+    public static Button PillButton(string text, string icon, PillColours colours, string? tooltip = null)
+    {
+        var button = new Button
+        {
+            Text = text,
+            Icon = LoadIcon(icon),
+            IconAlignment = HorizontalAlignment.Left,
+            ExpandIcon = true,
+            TooltipText = tooltip ?? "",
+            FocusMode = Control.FocusModeEnum.All,
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+        };
+        if (DisplayFont is { } font)
+            button.AddThemeFontOverride("font", font);
+        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" })
+            button.AddThemeColorOverride(state, Colors.White);
+        button.AddThemeColorOverride("font_disabled_color", new Color(1f, 1f, 1f, 0.55f));
+        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color" })
+            button.AddThemeColorOverride(state, Colors.White);
+        button.AddThemeColorOverride("icon_disabled_color", new Color(1f, 1f, 1f, 0.5f));
+        StylePill(button, colours, 80f);
+        AddHoverWobble(button);
+        return button;
+    }
+
+    /// <summary>Resizes a pill (position and size in pixels); corners, edge, lettering and icon follow.</summary>
+    public static void SizePill(Button button, PillColours colours, Rect2 rect)
+    {
+        button.Position = rect.Position;
+        button.Size = rect.Size;
+        StylePill(button, colours, rect.Size.Y);
+    }
+
+    /// <summary>A pill of <paramref name="height"/> inside a container (Back, Start game, tabs): sets its
+    /// minimum size and styles it. <paramref name="roundness"/> 0.5 = full pill, less = rounded rectangle.</summary>
+    public static void SizePillIn(Button button, PillColours colours, Vector2 size, float roundness = 0.5f)
+    {
+        button.CustomMinimumSize = size;
+        StylePill(button, colours, size.Y, roundness);
+    }
+
+    /// <summary>Styles a pill for <paramref name="height"/>: corners, rim, edge, lettering and icon size.</summary>
+    public static void StylePill(Button button, PillColours colours, float height, float roundness = 0.5f)
+    {
+        int radius = Mathf.RoundToInt(height * roundness);
+        button.AddThemeColorOverride("font_outline_color", colours.TextOutline);
+        float edge = Mathf.Max(4f, height * 0.08f);
+        int rim = Mathf.Max(3, Mathf.RoundToInt(height * 0.065f));
+        StyleBoxFlat Face(Color face, float e, float sunk)
+        {
+            var box = Block(face, e, radius, sunk, colours.Rim, rim, colours.Edge);
+            box.ContentMarginLeft = height * 0.42f;
+            box.ContentMarginRight = height * 0.42f;
+            return box;
+        }
+        button.AddThemeStyleboxOverride("normal", Face(colours.Face, edge, 0f));
+        button.AddThemeStyleboxOverride("hover", Face(colours.Hover, edge, 0f));
+        button.AddThemeStyleboxOverride("pressed", Face(colours.Pressed, 2f, edge - 2f));
+        button.AddThemeStyleboxOverride("hover_pressed", Face(colours.Pressed, 2f, edge - 2f));
+        var disabled = Face(colours.Face.Darkened(0.15f), edge, 0f);
+        disabled.BgColor = new Color(disabled.BgColor, 0.85f);
+        button.AddThemeStyleboxOverride("disabled", disabled);
+        button.AddThemeStyleboxOverride("focus", FocusRing(radius + 6, edge));
+        button.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(height * 0.36f));
+        button.AddThemeConstantOverride("outline_size", Mathf.Max(4, Mathf.RoundToInt(height * 0.09f)));
+        button.AddThemeConstantOverride("icon_max_width", Mathf.RoundToInt(height * 0.52f));
+        button.AddThemeConstantOverride("h_separation", Mathf.RoundToInt(height * 0.2f));
+    }
+
+    /// <summary>A round icon button: navy by default (the title screen's quit and about buttons).</summary>
+    public static Button RoundIconButton(string icon, string tooltip, PillColours? colours = null)
+    {
+        var button = new Button
+        {
+            Icon = LoadIcon(icon),
+            IconAlignment = HorizontalAlignment.Center,
+            ExpandIcon = true,
+            TooltipText = tooltip,
+            CustomMinimumSize = new Vector2(64f, 64f),
+            MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+        };
+        foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color" })
+            button.AddThemeColorOverride(state, Colors.White);
+        StylePill(button, colours ?? NavyPill, 64f);
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
+        {
+            var box = (StyleBoxFlat)button.GetThemeStylebox(state);
+            box.ContentMarginLeft = box.ContentMarginRight = 15f;
+            box.ContentMarginTop = 15f + Mathf.Max(0f, -box.ExpandMarginTop);
+            box.ContentMarginBottom = 15f;
+        }
+        button.AddThemeConstantOverride("icon_max_width", 34);
+        AddHoverWobble(button);
+        return button;
+    }
+
+    /// <summary>One of the white menu icons (assets/ui/menu/icons/), or null if missing.</summary>
+    public static Texture2D? Icon(string name) => LoadIcon(name);
+
+    private static Texture2D? LoadIcon(string name) => LoadTexture(MenuArt + "icons/" + name + ".png");
+
+    private static readonly System.Collections.Generic.Dictionary<string, Texture2D?> Textures = new();
+
+    /// <summary>
+    /// A menu image, or null if the file isn't there. Normally the imported texture; if Godot hasn't
+    /// imported the file yet (new art pulled in while the editor was closed, and the game started from
+    /// Rider), it reads the image file itself so the menus still show it. Exported builds always have the
+    /// imported one. Cached, so each file is read once.
+    /// </summary>
+    public static Texture2D? LoadTexture(string path)
+    {
+        if (Textures.TryGetValue(path, out var cached))
+            return cached;
+
+        Texture2D? texture = null;
+        if (ResourceLoader.Exists(path))
+        {
+            texture = GD.Load<Texture2D>(path);
+        }
+        else if (FileAccess.FileExists(path))
+        {
+            GD.PushWarning($"{path} isn't imported yet (open the project in the Godot editor once); reading the file directly.");
+            var image = Image.LoadFromFile(ProjectSettings.GlobalizePath(path));
+            if (image != null && !image.IsEmpty())
+                texture = ImageTexture.CreateFromImage(image);
+        }
+
+        Textures[path] = texture;
+        return texture;
+    }
+
     /// <summary>A smaller block button for sub-menus (Start game, Back, Restore defaults...).</summary>
     public static Button MenuButton(string text, string? tooltip = null, float width = 300f)
     {
@@ -209,15 +370,16 @@ public static class MenuStyle
 
     /// <param name="edge">Height of the dark block edge under the button (its "thickness").</param>
     /// <param name="sunk">How far the face is pushed down when pressed (it sits on a thinner edge).</param>
+    /// <param name="edgeColour">Colour of that edge (default: the border's).</param>
     public static StyleBoxFlat Block(Color face, float edge, int radius = 22, float sunk = 0f, Color? border = null,
-        int borderWidth = 5)
+        int borderWidth = 5, Color? edgeColour = null)
     {
         var ink = border ?? Ink;
         var box = new StyleBoxFlat
         {
             BgColor = face,
             BorderColor = ink,
-            ShadowColor = ink,
+            ShadowColor = edgeColour ?? ink,
             ShadowSize = 0,
             ShadowOffset = new Vector2(0f, edge),
             ExpandMarginTop = -sunk,
@@ -474,10 +636,9 @@ public static class MenuStyle
         float phase = 0f, float delay = 0.2f)
     {
         string path = MenuArt + file + ".png";
-        if (!ResourceLoader.Exists(path))
+        if (LoadTexture(path) is not { } texture)
             return;
 
-        var texture = GD.Load<Texture2D>(path);
         float width = height * texture.GetWidth() / texture.GetHeight();
         var character = new TextureRect
         {
@@ -503,7 +664,7 @@ public static class MenuStyle
     }
 
     /// <summary>A gentle sway, and a little squash-and-stretch bounce on a different beat.</summary>
-    private static void StartIdle(TextureRect character)
+    public static void StartIdle(TextureRect character)
     {
         float sway = Mathf.DegToRad(2.5f);
         var idle = character.CreateTween().SetLoops();
