@@ -16,8 +16,8 @@ What this does, and nothing more (the model, skin, face and those three animatio
       nervous_loop  1 s loop: hunched, arms pulled in, tail tucked, head trembling (turret on it)
       lose          shot: head snaps back, arms fling out, then head and arms flop forward and stay
   - adds a dark outline shell round the body (material "Outline", same skin; ToonStyle draws it);
-  - recolours the cream patches round the eyes in the fur texture to the orange fur (they didn't line up
-    with the eyes);
+  - trims each eye's texture to its dark outline (a cream sliver showed round the eyes) and fits the eyes
+    inside the cream patches in the fur, following the face's curve;
   - bakes the per-vertex colours (muzzle + lip line, mouth inside) into small textures, so the game
     shades them like the fur (no differently coloured oval round the mouth);
   - gives the other untextured parts a UV map (Godot needs one on every mesh to make tangents).
@@ -211,58 +211,188 @@ def add_missing_uvs():
 
 BAKE_SIZE = 512
 
-# The cream patches round the eyes in the fur texture didn't line up with the eyes (the eyes overhung
-# them). recolour_eye_patches() turns each patch into the orange fur round it: cream texels on the fur
-# faces near an eye (within PATCH_REACH x the eye's radius across the face, not below the eye's lower
-# third, where the cheeks start) are re-tinted to the surrounding orange, keeping their fur strokes
-# (each texel keeps its brightness relative to the cream), with a soft edge. The eyes stay as delivered.
-EYEBALLS = ("Eyeball L", "Eyeball R")
-PATCH_REACH = 1.9
-CREAM = 0.72          # mean sRGB level above which a fur texel counts as cream
+# The eyes. Two things, both leaving the fur texture as it is:
+#  1. trim_eye_borders(): each eye's texture reached a little past its dark outline, so a sliver of the
+#     artwork's cream showed round the eye. Everything outside the outline is made transparent (soft
+#     edged), so the eye ends at its outline.
+#  2. fit_eyes(): the eyes overhung the cream patches in the fur. It finds the largest size (at most 1)
+#     and smallest move across the face (the same for both eyes, mirrored) that puts the whole visible rim
+#     of each eye on the cream patch, then shrinks and moves each eye's parts (eyeball, blink lid, X-eye
+#     strokes, and their shape keys) across the face, keeping every point the same height above the fur
+#     it now sits over, so nothing sinks into the face or floats off it.
+EYE_PARTS = {"Eyeball L": ("Eyeball L", "Blink lid L", "X eye L1", "X eye L-1"),
+             "Eyeball R": ("Eyeball R", "Blink lid R", "X eye R1", "X eye R-1")}
+RIM_SAMPLES = 72
+CREAM = 0.72          # mean sRGB level above which the fur texture counts as the cream patch
+OUTLINE_DARK = 0.3    # mean sRGB level below which the eye artwork counts as its dark outline
 
 
-def recolour_eye_patches():
+def eye_inside_mask():
+    """(image, inside) for the eye artwork: inside = the texels within each eye's dark outline (rows
+    top-down), found by filling from the edge of each eye's UV area across everything that isn't dark."""
     import numpy as np
-    from PIL import Image, ImageDraw, ImageFilter
-    body = bpy.data.objects[BODY]
-    image = next(n.image for m in body.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+    import cv2
+    from PIL import Image, ImageDraw
+    eyeball = bpy.data.objects["Eyeball L"]
+    image = next(n.image for n in eyeball.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
     w, h = image.size
-    pixels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)   # rows bottom-up
-    uv = body.data.uv_layers.active.data
-    to_world = body.matrix_world
+    rgb = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1, :, :3]
+    dark = (rgb.mean(axis=2) < OUTLINE_DARK).astype(np.uint8)
+    inside = np.zeros((h, w), bool)
+    for name in EYE_PARTS:
+        obj = bpy.data.objects[name]
+        uv = obj.data.uv_layers.active.data
+        area = Image.new("L", (w, h), 0)
+        draw = ImageDraw.Draw(area)
+        for poly in obj.data.polygons:
+            draw.polygon([(uv[i].uv.x * w, (1 - uv[i].uv.y) * h) for i in poly.loop_indices], fill=255)
+        area = np.asarray(area) > 0
+        # Outside = connected to the area's border without crossing the outline.
+        ys, xs = np.where(area)
+        x0, x1, y0, y1 = xs.min() - 4, xs.max() + 5, ys.min() - 4, ys.max() + 5
+        free = (1 - dark[y0:y1, x0:x1]).copy()
+        free[0, :] = free[-1, :] = free[:, 0] = free[:, -1] = 1
+        flood = np.zeros((y1 - y0 + 2, x1 - x0 + 2), np.uint8)
+        cv2.floodFill(free, flood, (0, 0), 2)
+        outside = free == 2
+        inside[y0:y1, x0:x1] |= ~outside & area[y0:y1, x0:x1]
+    return image, inside
 
-    area = Image.new("L", (w, h), 0)            # fur faces near the eyes (image rows top-down)
-    draw = ImageDraw.Draw(area)
-    for name in EYEBALLS:
-        eye = bpy.data.objects[name]
-        points = [eye.matrix_world @ v.co for v in eye.data.vertices]
-        centre = sum(points, Vector()) / len(points)
-        radius = max(math.hypot(p.x - centre.x, p.z - centre.z) for p in points)
-        for poly in body.data.polygons:
-            c = to_world @ poly.center
-            if c.y > centre.y + 0.05 or c.z < centre.z - radius * 0.35:
-                continue
-            if math.hypot(c.x - centre.x, c.z - centre.z) < radius * PATCH_REACH:
-                draw.polygon([(uv[i].uv.x * w, (1 - uv[i].uv.y) * h) for i in poly.loop_indices], fill=255)
-    near = np.asarray(area, dtype=np.float32)[::-1] / 255.0 > 0.5
 
-    rgb = pixels[..., :3]
-    level = rgb.mean(axis=2)
-    cream = near & (level > CREAM)
-    orange = near & (level < 0.6) & (rgb[..., 0] > rgb[..., 2] + 0.2)
-    cream_colour = np.median(rgb[cream], axis=0)
-    orange_colour = np.median(rgb[orange], axis=0)
-    # Each cream texel becomes orange, as much lighter or darker than the orange as it was than the cream.
-    tinted = np.clip(rgb / np.maximum(cream_colour, 1e-3) * orange_colour, 0, 1)
-    mask = Image.fromarray((cream[::-1] * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))
-    soft = np.asarray(mask.filter(ImageFilter.GaussianBlur(2.5)), dtype=np.float32)[::-1] / 255.0
-    soft *= near
-    pixels[..., :3] = rgb * (1 - soft[..., None]) + tinted * soft[..., None]
+def trim_eye_borders():
+    import numpy as np
+    import cv2
+    image, inside = eye_inside_mask()
+    w, h = image.size
+    # Soft edge: 1 texel of anti-aliasing, just inside the outline.
+    alpha = cv2.GaussianBlur(inside.astype(np.float32), (3, 3), 0.8)
+    pixels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    pixels[..., 3] = alpha[::-1]
     image.pixels = pixels.ravel()
     image.update()
     image.pack()
-    print("RECOLOURED eye patches:", int(cream.sum()), "texels; cream", cream_colour.round(2), "-> orange",
-          orange_colour.round(2))
+    mat = bpy.data.objects["Eyeball L"].data.materials[0]
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    tex = next(n for n in nodes if n.type == "TEX_IMAGE")
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "BLENDED"
+    print("TRIMMED eye borders:", int((~inside).sum()), "texels outside the outlines made transparent")
+    return inside
+
+
+class FurSurface:
+    """The body mesh in rest position: ray hits, and the fur texture's colour where a ray hits."""
+
+    def __init__(self):
+        import bmesh
+        import numpy as np
+        from mathutils.bvhtree import BVHTree
+        body = bpy.data.objects[BODY]
+        bm = bmesh.new()
+        bm.from_mesh(body.data)
+        bm.transform(body.matrix_world)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.faces.ensure_lookup_table()
+        self.uv_layer = bm.loops.layers.uv.active
+        self.bm = bm
+        self.tree = BVHTree.FromBMesh(bm)
+        image = next(n.image for m in body.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+        w, h = image.size
+        self.size = (w, h)
+        self.pixels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)
+
+    def hit(self, x, z, y_from):
+        """Where a ray from in front (y_from, -Y is forward) going back meets the fur: (point, face)."""
+        location, _normal, index, _distance = self.tree.ray_cast(Vector((x, y_from, z)), Vector((0, 1, 0)), 1.0)
+        return (location, self.bm.faces[index]) if location is not None else (None, None)
+
+    def is_cream(self, location, face):
+        from mathutils.geometry import barycentric_transform
+        a, b, c = (loop.vert.co for loop in face.loops)
+        ua, ub, uc = (loop[self.uv_layer].uv.to_3d() for loop in face.loops)
+        uv = barycentric_transform(location, a, b, c, ua, ub, uc)
+        w, h = self.size
+        texel = self.pixels[min(h - 1, max(0, int(uv.y * h))), min(w - 1, max(0, int(uv.x * w)))]
+        return float(texel[:3].mean()) > CREAM
+
+
+def fit_eyes(inside):
+    """Both eyes get the same size and mirrored move, so the face stays symmetrical. Only the visible part
+    of each eye (inside its outline, see trim_eye_borders) has to sit on the cream."""
+    surface = FurSurface()
+    eyes = []
+    for eyeball_name, parts in EYE_PARTS.items():
+        eyeball = bpy.data.objects[eyeball_name]
+        h, w = inside.shape
+        visible = set()
+        uv = eyeball.data.uv_layers.active.data
+        for loop in eyeball.data.loops:
+            u, v = uv[loop.index].uv
+            if inside[min(h - 1, max(0, int((1 - v) * h))), min(w - 1, max(0, int(u * w)))]:
+                visible.add(loop.vertex_index)
+        points = [eyeball.matrix_world @ eyeball.data.vertices[i].co for i in sorted(visible)]
+        centre = sum(points, Vector()) / len(points)
+        rim = []
+        for k in range(RIM_SAMPLES):
+            angle = math.tau * k / RIM_SAMPLES
+            d = Vector((math.cos(angle), 0, math.sin(angle)))
+            rim.append(max(points, key=lambda p: (p - centre).dot(d)))
+        inwards = -1.0 if centre.x > 0 else 1.0
+        eyes.append((parts, centre, rim, inwards, min(p.y for p in points) - 0.1))
+
+    def moved(p, eye, scale, inward, up):
+        _, centre, _, inwards, _ = eye
+        return (centre.x + (p.x - centre.x) * scale + inward * inwards, centre.z + (p.z - centre.z) * scale + up)
+
+    def on_cream(eye, scale, inward, up):
+        front = eye[4]
+        good = 0
+        for p in eye[2]:
+            x, z = moved(p, eye, scale, inward, up)
+            location, face = surface.hit(x, z, front)
+            good += location is not None and surface.is_cream(location, face)
+        return good / len(eye[2])
+
+    best = None
+    shifts = sorted(((i * 0.001, u * 0.001) for i in range(-3, 7) for u in range(-6, 5)),
+                    key=lambda s: s[0] ** 2 + s[1] ** 2)
+    for step in range(0, 19):                                # sizes 1.00 down to 0.82
+        scale = 1.0 - step * 0.01
+        for inward, up in shifts:
+            if all(on_cream(eye, scale, inward, up) >= 0.97 for eye in eyes):
+                best = (scale, inward, up)
+                break
+        if best:
+            break
+    if best is None:
+        print("FIT: no fit found; eyes left as they are")
+        return
+    scale, inward, up = best
+    print(f"FIT scale {scale:.2f}, {inward * 1000:+.0f} mm towards the nose, {up * 1000:+.0f} mm up; rim on cream "
+          f"before {[f'{on_cream(e, 1, 0, 0):.0%}' for e in eyes]}, after {[f'{on_cream(e, *best):.0%}' for e in eyes]}")
+
+    # Move every part's points (and shape keys), keeping each one's height above the fur.
+    for eye in eyes:
+        parts, front = eye[0], eye[4]
+
+        def place(world):
+            x, z = moved(world, eye, scale, inward, up)
+            old, _ = surface.hit(world.x, world.z, front)
+            new, _ = surface.hit(x, z, front)
+            if old is None or new is None:
+                return Vector((x, world.y, z))
+            return Vector((x, new.y + (world.y - old.y), z))
+
+        for name in parts:
+            obj = bpy.data.objects[name]
+            to_world, to_local = obj.matrix_world, obj.matrix_world.inverted()
+            mesh = obj.data
+            blocks = mesh.shape_keys.key_blocks if mesh.shape_keys else []
+            for coords in [mesh.vertices] + [blk.data for blk in blocks]:
+                for point in coords:
+                    point.co = to_local @ place(to_world @ point.co)
 
 
 def bake_vertex_colours():
@@ -328,7 +458,8 @@ def bake_vertex_colours():
 
 def build():
     rig = load()
-    recolour_eye_patches()
+    inside = trim_eye_borders()
+    fit_eyes(inside)
     bake_vertex_colours()
     add_missing_uvs()
     build_animations(rig)
