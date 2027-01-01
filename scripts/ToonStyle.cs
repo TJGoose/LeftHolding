@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace LeftHolding.Game;
@@ -15,6 +17,11 @@ public static class ToonStyle
 
     private static StandardMaterial3D? _outline;
 
+    /// <summary>Cel-shaded materials made so far, restyled when <see cref="Lighting"/> switches.</summary>
+    private static readonly List<WeakReference<StandardMaterial3D>> Made = new();
+
+    static ToonStyle() => Lighting.Changed += Restyle;
+
     private static StandardMaterial3D Outline => _outline ??= new StandardMaterial3D
     {
         ResourceName = OutlineMaterialName,
@@ -25,9 +32,16 @@ public static class ToonStyle
         CullMode = BaseMaterial3D.CullModeEnum.Back,
     };
 
-    /// <summary>Applies the cartoon look to every mesh under <paramref name="root"/>.</summary>
-    public static void Apply(Node root)
+    /// <summary>
+    /// Applies the cartoon look to every mesh under <paramref name="root"/>. With
+    /// <paramref name="character"/> the meshes go on <see cref="Lighting.CharacterLayer"/> (chipmunks:
+    /// lit by their own key and rim lights, not by the card lamp).
+    /// </summary>
+    public static void Apply(Node root, bool character = false)
     {
+        if (character && root is GeometryInstance3D geometry)
+            geometry.Layers = Lighting.CharacterLayer;
+
         if (root is MeshInstance3D mesh && mesh.Mesh is not null)
         {
             for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
@@ -52,12 +66,13 @@ public static class ToonStyle
         }
 
         foreach (var child in root.GetChildren())
-            Apply(child);
+            Apply(child, character);
     }
 
     /// <summary>
-    /// Cel-shaded copy: toon diffuse (hard light/shadow bands), no specular, plus some emission in the
-    /// same colour so the cartoon colours stay bright even in shadow. Keeps the material's name and
+    /// Cel-shaded copy: toon diffuse (hard light/shadow bands), no specular, a little emission in the
+    /// same colour so shadows never go muddy (kept low, or it washes the colours out), and a soft rim
+    /// highlight on the edges facing a light from behind. Keeps the material's name and
     /// texture (faces are swapped later by <see cref="ChipmunkFace"/>).
     /// </summary>
     private static StandardMaterial3D Toon(StandardMaterial3D source, bool vertexColours)
@@ -90,11 +105,30 @@ public static class ToonStyle
 
         toon.EmissionEnabled = true;
         toon.EmissionEnergyMultiplier = 1f;
-        // Emission colour x texture, so tinted textures (e.g. the darker ceiling wood) keep their tint.
-        toon.Emission = toon.AlbedoColor * 0.35f;
+        // Emission texture = the albedo texture, so tinted textures keep their tint.
         if (toon.AlbedoTexture is not null)
             toon.EmissionTexture = toon.AlbedoTexture;
+        Style(toon);
+        Made.Add(new WeakReference<StandardMaterial3D>(toon));
 
         return toon;
+    }
+
+    /// <summary>The parts of the look that depend on the <see cref="Lighting"/> setup.</summary>
+    private static void Style(StandardMaterial3D toon)
+    {
+        toon.Emission = toon.AlbedoColor * Lighting.ToonEmission;
+        toon.RimEnabled = !Lighting.Classic;
+        toon.Rim = 0.35f;
+        toon.RimTint = 0.6f; // mostly the fur's own colour, a little white
+    }
+
+    private static void Restyle()
+    {
+        Made.RemoveAll(reference => !reference.TryGetTarget(out var material) ||
+                                    !GodotObject.IsInstanceValid(material));
+        foreach (var reference in Made)
+            if (reference.TryGetTarget(out var material))
+                Style(material);
     }
 }

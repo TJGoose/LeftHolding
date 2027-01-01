@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using LeftHolding.Core;
 
@@ -14,6 +15,7 @@ public partial class GameTable : Node3D
     private ConfirmationDialog _quitDialog = null!;
     private Godot.Environment _environment = null!;
     private OmniLight3D _lamp = null!;
+    private readonly List<(OmniLight3D Light, float Energy)> _roomLights = new();
     private readonly System.Collections.Generic.List<OmniLight3D> _shadowLights = new();
 
     /// <summary>Number of players for the first game. Set before adding to the tree.</summary>
@@ -51,11 +53,13 @@ public partial class GameTable : Node3D
                 ShadowEnabled = light.Shadow,
             };
             AddChild(omni);
+            _roomLights.Add((omni, light.Energy));
             if (light.Shadow)
                 _shadowLights.Add(omni);
         }
 
         // The chandelier hangs off to one side, so add an unseen light over the table for the cards.
+        // In the new setup it leaves the chipmunks out (it bleached their faces); they get their own key.
         _lamp = new OmniLight3D
         {
             Position = new Vector3(0f, 1.97f, 0f),
@@ -66,6 +70,7 @@ public partial class GameTable : Node3D
         };
         AddChild(_lamp);
         _shadowLights.Add(_lamp);
+
 
         // The tavern isn't cel-shaded: Meshy painted it in a cartoon style already.
         var room = Placeholder.Spawn(AssetManifest.Room);
@@ -106,6 +111,37 @@ public partial class GameTable : Node3D
 
         ApplySettings();
         GameSettings.Changed += ApplySettings;
+        ApplyLighting();
+        Lighting.Changed += ApplyLighting;
+    }
+
+    /// <summary>Old or new lighting (<see cref="Lighting.Classic"/>, F3 to compare).</summary>
+    private void ApplyLighting()
+    {
+        bool classic = Lighting.Classic;
+        GetTree().SetGroup(Lighting.NewLightsGroup, "visible", !classic);
+        _lamp.LightCullMask = classic ? 0xFFFFF : Lighting.AllButCharacters;
+
+        // Tone mapping: AgX rolls bright warm colours off gently instead of clipping them to cream.
+        _environment.TonemapMode = classic ? Godot.Environment.ToneMapper.Linear : Godot.Environment.ToneMapper.Agx;
+        _environment.TonemapExposure = 1f;
+        // Less, and slightly cooler, flat ambient light: shadows keep their shape, and warm lit areas
+        // against cooler shadows separate the (all-orange) room and chipmunks.
+        _environment.AmbientLightColor = classic
+            ? TavernLayout.AmbientColour
+            : TavernLayout.AmbientColour.Lerp(new Color(0.72f, 0.78f, 0.95f), 0.4f);
+        _environment.AmbientLightEnergy = TavernLayout.AmbientEnergy * (classic ? 1f : 0.6f);
+        // The room sits a bit darker than the chipmunks, so the walls don't burn out or compete.
+        foreach (var (light, energy) in _roomLights)
+            light.LightEnergy = energy * (classic ? 1f : 0.7f);
+        // Soft contact shadows where things meet (chipmunks on stools, cards on the table).
+        _environment.SsaoEnabled = !classic;
+        _environment.SsaoRadius = 0.6f;
+        _environment.SsaoIntensity = 1.6f;
+        _environment.SsaoDetail = 0.5f;
+        // Final grade (Brightness stays the player's setting).
+        _environment.AdjustmentContrast = classic ? 1f : 1.06f;
+        _environment.AdjustmentSaturation = 1f;
     }
 
     private void ApplySettings()
@@ -117,6 +153,14 @@ public partial class GameTable : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event.IsActionPressed(InputActions.ToggleLightingCompare))
+        {
+            GetViewport().SetInputAsHandled();
+            Lighting.Toggle();
+            ShowLightingLabel();
+            return;
+        }
+
         if (!@event.IsActionPressed("ui_cancel") || _quitDialog.Visible)
             return;
 
@@ -134,9 +178,35 @@ public partial class GameTable : Node3D
             SetLayers(child, layers);
     }
 
+    /// <summary>Says which lighting is on for a couple of seconds after F3.</summary>
+    private void ShowLightingLabel()
+    {
+        _lightingLabel?.QueueFree();
+        var layer = new CanvasLayer { Layer = 50 };
+        var label = new Label
+        {
+            Text = Lighting.Classic ? "Lighting: old" : "Lighting: new",
+            Position = new Vector2(16f, 16f),
+        };
+        label.AddThemeFontSizeOverride("font_size", 22);
+        label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        label.AddThemeConstantOverride("outline_size", 6);
+        layer.AddChild(label);
+        AddChild(layer);
+        _lightingLabel = layer;
+        GetTree().CreateTimer(2.0).Timeout += () =>
+        {
+            if (IsInstanceValid(layer))
+                layer.QueueFree();
+        };
+    }
+
+    private CanvasLayer? _lightingLabel;
+
     public override void _ExitTree()
     {
         GameSettings.Changed -= ApplySettings;
+        Lighting.Changed -= ApplyLighting;
         // Never leave the tree paused behind us (e.g. the menu would stop responding).
         GetTree().Paused = false;
     }

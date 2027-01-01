@@ -625,13 +625,48 @@ public partial class GameDirector : Node3D
 
             var opponent = Placeholder.Spawn(AssetManifest.OpponentFor(seat), $"seat {seat}");
             AddChild(opponent);
-            ToonStyle.Apply(opponent);
+            ToonStyle.Apply(opponent, character: true);
             ChipmunkFace.Set(opponent, ChipmunkFace.Happy);
             ChipmunkRig.StartIdle(opponent);
             opponent.GlobalTransform = _layout.CharacterSpot(seat);
+            AddCharacterLights(opponent.GlobalTransform);
             _seatProps.Add(opponent);
             _opponents[seat] = opponent;
         }
+    }
+
+    /// <summary>
+    /// Each chipmunk's own lights, which light only the chipmunks (<see cref="Lighting.CharacterLayer"/>):
+    /// a key in front, above and to one side, so the face has a lit side and a shadow side; and a warm rim
+    /// behind and above, a bright edge on the ears and head that lifts it off the room. They stay where
+    /// they are when the chipmunk is shot.
+    /// </summary>
+    private void AddCharacterLights(Transform3D spot)
+    {
+        // Fronts face +Z (towards the table): in front is +Z, behind is -Z. The face is at about y 0.66.
+        AddCharacterLight(spot, "Character key", new Vector3(0.55f, 1.25f, 0.85f),
+                          new Color(1f, 0.9f, 0.78f), energy: 1.1f, range: 1.7f);
+        AddCharacterLight(spot, "Character rim", new Vector3(-0.15f, 1.1f, -0.4f),
+                          new Color(1f, 0.78f, 0.52f), energy: 2.4f, range: 1.0f);
+    }
+
+    private void AddCharacterLight(Transform3D spot, string name, Vector3 local, Color colour, float energy,
+                                   float range)
+    {
+        var light = new OmniLight3D
+        {
+            Name = name,
+            LightColor = colour,
+            LightEnergy = energy,
+            OmniRange = range,
+            LightCullMask = Lighting.CharacterLayer,
+            ShadowEnabled = false,
+            Visible = !Lighting.Classic,
+        };
+        light.AddToGroup(Lighting.NewLightsGroup);
+        AddChild(light);
+        light.GlobalPosition = spot * local;
+        _seatProps.Add(light);
     }
 
     // ---- turret ------------------------------------------------------------------------------
