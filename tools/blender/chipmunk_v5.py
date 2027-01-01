@@ -228,8 +228,9 @@ OUTLINE_DARK = 0.3    # mean sRGB level below which the eye artwork counts as it
 
 
 def eye_inside_mask():
-    """(image, inside) for the eye artwork: inside = the texels within each eye's dark outline (rows
-    top-down), found by filling from the edge of each eye's UV area across everything that isn't dark."""
+    """(image, inside) for the eye artwork: inside = each eye's shape (rows top-down). The eye is whatever
+    in its UV area isn't the artwork's cream (outline, white, iris); its shape is the smooth convex outline
+    round that, drawn at 4x and scaled down, so the edge is clean even where the drawn outline is thin."""
     import numpy as np
     import cv2
     from PIL import Image, ImageDraw
@@ -237,8 +238,9 @@ def eye_inside_mask():
     image = next(n.image for n in eyeball.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
     w, h = image.size
     rgb = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1, :, :3]
-    dark = (rgb.mean(axis=2) < OUTLINE_DARK).astype(np.uint8)
-    inside = np.zeros((h, w), bool)
+    level = rgb.mean(axis=2)
+    cream = (level > 0.6) & (rgb[..., 0] - rgb[..., 2] > 0.12) & (rgb.max(axis=2) - rgb.min(axis=2) > 0.12)
+    inside = np.zeros((h, w), np.float32)
     for name in EYE_PARTS:
         obj = bpy.data.objects[name]
         uv = obj.data.uv_layers.active.data
@@ -246,28 +248,38 @@ def eye_inside_mask():
         draw = ImageDraw.Draw(area)
         for poly in obj.data.polygons:
             draw.polygon([(uv[i].uv.x * w, (1 - uv[i].uv.y) * h) for i in poly.loop_indices], fill=255)
-        area = np.asarray(area) > 0
-        # Outside = connected to the area's border without crossing the outline.
-        ys, xs = np.where(area)
-        x0, x1, y0, y1 = xs.min() - 4, xs.max() + 5, ys.min() - 4, ys.max() + 5
-        free = (1 - dark[y0:y1, x0:x1]).copy()
-        free[0, :] = free[-1, :] = free[:, 0] = free[:, -1] = 1
-        flood = np.zeros((y1 - y0 + 2, x1 - x0 + 2), np.uint8)
-        cv2.floodFill(free, flood, (0, 0), 2)
-        outside = free == 2
-        inside[y0:y1, x0:x1] |= ~outside & area[y0:y1, x0:x1]
+        eye = ((np.asarray(area) > 0) & ~cream).astype(np.uint8)
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(eye, connectivity=8)
+        biggest = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        hull = cv2.convexHull(cv2.findNonZero((labels == biggest).astype(np.uint8)))
+        big = np.zeros((h * 4, w * 4), np.uint8)
+        cv2.fillPoly(big, [(hull.reshape(-1, 2) * 4 + 2).astype(np.int32)], 255, lineType=cv2.LINE_AA)
+        inside = np.maximum(inside, cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA) / 255.0)
     return image, inside
 
 
+EYE_RIM_PX = 5        # width of the even dark rim drawn round each eye, in texels of the eye artwork
+
+
 def trim_eye_borders():
+    """Makes everything outside each eye's shape transparent, and draws an even dark rim just inside the
+    edge (the artwork's own outline was thin or missing in places, e.g. beside the whites)."""
     import numpy as np
     import cv2
     image, inside = eye_inside_mask()
     w, h = image.size
-    # Soft edge: 1 texel of anti-aliasing, just inside the outline.
-    alpha = cv2.GaussianBlur(inside.astype(np.float32), (3, 3), 0.8)
     pixels = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)
-    pixels[..., 3] = alpha[::-1]
+    top_down = pixels[::-1]
+    rgb = top_down[..., :3]
+    dark = (inside > 0.5) & (rgb.mean(axis=2) < 0.2)
+    ink = np.median(rgb[dark], axis=0)
+    # The rim: inside the shape but not inside the shape shrunk by EYE_RIM_PX (both soft-edged).
+    size = 2 * EYE_RIM_PX + 1
+    core = cv2.erode(inside, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
+    rim = np.clip(inside - cv2.GaussianBlur(core, (3, 3), 0.8), 0, 1)
+    rgb[:] = rgb * (1 - rim[..., None]) + ink * rim[..., None]
+    top_down[..., 3] = inside
+    pixels = top_down[::-1]
     image.pixels = pixels.ravel()
     image.update()
     image.pack()
@@ -278,8 +290,8 @@ def trim_eye_borders():
     links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
     if hasattr(mat, "surface_render_method"):
         mat.surface_render_method = "BLENDED"
-    print("TRIMMED eye borders:", int((~inside).sum()), "texels outside the outlines made transparent")
-    return inside
+    print("TRIMMED eye borders to their outlines")
+    return inside > 0.5
 
 
 class FurSurface:
@@ -319,8 +331,9 @@ class FurSurface:
 
 
 def fit_eyes(inside):
-    """Both eyes get the same size and mirrored move, so the face stays symmetrical. Only the visible part
-    of each eye (inside its outline, see trim_eye_borders) has to sit on the cream."""
+    """Both eyes get the same size (the smaller grown to match the bigger) and a mirrored move, so the face
+    stays symmetrical. Only the visible part of each eye (inside its outline, see trim_eye_borders) has to
+    sit on the cream."""
     surface = FurSurface()
     eyes = []
     for eyeball_name, parts in EYE_PARTS.items():
@@ -340,10 +353,19 @@ def fit_eyes(inside):
             d = Vector((math.cos(angle), 0, math.sin(angle)))
             rim.append(max(points, key=lambda p: (p - centre).dot(d)))
         inwards = -1.0 if centre.x > 0 else 1.0
-        eyes.append((parts, centre, rim, inwards, min(p.y for p in points) - 0.1))
+        size = math.sqrt((max(p.x for p in points) - min(p.x for p in points)) *
+                         (max(p.z for p in points) - min(p.z for p in points)))
+        eyes.append([parts, centre, rim, inwards, min(p.y for p in points) - 0.1, size])
+
+    # The two eyes weren't the same size: grow the smaller to match the bigger before fitting.
+    biggest = max(eye[5] for eye in eyes)
+    for eye in eyes:
+        eye.append(biggest / eye[5])
+    print("EYE SIZES", [f"{eye[0][0]}: {eye[5] * 1000:.1f} mm x{eye[6]:.3f}" for eye in eyes])
 
     def moved(p, eye, scale, inward, up):
-        _, centre, _, inwards, _ = eye
+        centre, inwards, match = eye[1], eye[3], eye[6]
+        scale *= match
         return (centre.x + (p.x - centre.x) * scale + inward * inwards, centre.z + (p.z - centre.z) * scale + up)
 
     def on_cream(eye, scale, inward, up):
