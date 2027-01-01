@@ -15,7 +15,8 @@ What this does, and nothing more (the model, skin, face and those three animatio
   - adds the game's two extra body animations, made here as poses on top of Idle_Breathe's first frame:
       nervous_loop  1 s loop: hunched, arms pulled in, tail tucked, head trembling (turret on it)
       lose          shot: head snaps back, arms fling out, then head and arms flop forward and stay
-  - adds a dark outline shell round the body (material "Outline", same skin; ToonStyle draws it).
+  - adds a dark outline shell round the body (material "Outline", same skin; ToonStyle draws it);
+  - gives the untextured parts a UV map (Godot needs one on every mesh to make tangents).
 
 Output: assets/characters/chipmunk.glb. Blender axes: Z up, front -Y (glTF/Godot: Y up, front +Z).
 """
@@ -191,8 +192,22 @@ def add_outline_shell(rig):
     return shell
 
 
+def add_missing_uvs():
+    """The plain-coloured parts (brows, whiskers, teeth, tongue, muzzle, X-eyes) have no UV map. Godot wants
+    one on every mesh to work out tangents ("UVs are required to generate tangents" at import), so give
+    them a simple projected one; their materials have no texture, so it changes nothing you can see."""
+    for o in bpy.data.objects:
+        if o.type != "MESH" or o.data.uv_layers:
+            continue
+        uv = o.data.uv_layers.new(name="UVMap")
+        for loop in o.data.loops:
+            co = o.data.vertices[loop.vertex_index].co
+            uv.data[loop.index].uv = (co.x + 0.5, co.z)
+
+
 def build():
     rig = load()
+    add_missing_uvs()
     build_animations(rig)
     add_outline_shell(rig)
     return rig
