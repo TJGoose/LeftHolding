@@ -19,26 +19,30 @@ public static class TavernLayout
         new("Wall lantern 0_2_7_2 glow", new Vector3(-4.048f, 1.751f, -2.016f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
         new("Wall lantern 0_2_2_9 glow", new Vector3(-4.048f, 1.718f, 3.024f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
         new("Wall lantern 3_0_0_2 glow", new Vector3(-3.485f, 1.743f, 3.586f), new Color(1.000f, 0.580f, 0.280f), 0.57f, 2.69f, false),
-        new("Chandelier practical 1", new Vector3(0.000f, 3.511f, -1.915f), new Color(1.000f, 0.610f, 0.250f), 2.00f, 6.30f, true),
-        new("Fireplace ember bounce", new Vector3(1.545f, 0.689f, 3.141f), new Color(1.000f, 0.430f, 0.120f), 1.35f, 3.44f, true),
-        new("Bar warmer", new Vector3(3.359f, 2.461f, -3.746f), new Color(1.000f, 0.660f, 0.320f), 1.00f, 3.53f, false),
-        new("Cool window lift 1", new Vector3(1.680f, 3.889f, -5.417f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
-        new("Cool window lift 2", new Vector3(-0.966f, 3.880f, -5.417f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
-        new("Cool window lift 3", new Vector3(-4.367f, 4.099f, 0.546f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
-        new("Cool window lift 4", new Vector3(4.947f, 3.964f, 0.538f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
-        new("Cool window lift 5", new Vector3(3.511f, 4.006f, 3.796f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
-        new("High soft fill", new Vector3(0.294f, 5.980f, -0.756f), new Color(1.000f, 0.740f, 0.490f), 0.65f, 7.56f, true),
-        new("Low soft eye bounce", new Vector3(0.462f, 2.478f, 2.268f), new Color(1.000f, 0.690f, 0.460f), 0.50f, 4.70f, false),
-        new("Soft bounce _ Northwest", new Vector3(-2.730f, 3.267f, -3.821f), new Color(1.000f, 0.720f, 0.480f), 0.68f, 4.37f, false),
-        new("Soft bounce _ Bar", new Vector3(2.940f, 2.973f, -3.124f), new Color(1.000f, 0.780f, 0.570f), 0.68f, 4.37f, false),
-        new("Soft bounce _ Southeast", new Vector3(3.317f, 3.317f, 2.310f), new Color(1.000f, 0.720f, 0.510f), 0.68f, 4.37f, false),
-        new("Soft bounce _ Southwest", new Vector3(-2.436f, 3.242f, 1.554f), new Color(1.000f, 0.770f, 0.570f), 0.68f, 4.37f, false),
+        new("Chandelier practical 1", new Vector3(0.000f, 1.814f, -1.125f), new Color(1.000f, 0.610f, 0.250f), 1.30f, 5.12f, true),
+        new("Fireplace ember bounce", new Vector3(1.545f, 0.605f, 3.141f), new Color(1.000f, 0.430f, 0.120f), 1.35f, 3.44f, true),
+        new("Bar warmer", new Vector3(3.359f, 2.217f, -3.746f), new Color(1.000f, 0.660f, 0.320f), 1.00f, 3.53f, false),
+        new("Cool window lift 1", new Vector3(1.680f, 2.108f, -5.417f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
+        new("Cool window lift 2", new Vector3(-0.966f, 2.108f, -5.417f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
+        new("Cool window lift 3", new Vector3(-4.367f, 2.108f, 0.546f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
+        new("Cool window lift 4", new Vector3(4.947f, 2.108f, 0.538f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
+        new("Cool window lift 5", new Vector3(3.511f, 2.108f, 3.796f), new Color(0.600f, 0.780f, 1.000f), 0.85f, 4.37f, false),
+        new("High soft fill", new Vector3(0.714f, 2.343f, -1.361f), new Color(1.000f, 0.740f, 0.490f), 0.53f, 7.56f, true),
+        new("Low soft eye bounce", new Vector3(0.462f, 2.284f, 2.268f), new Color(1.000f, 0.690f, 0.460f), 0.50f, 4.70f, false),
+        new("Soft bounce _ Northwest", new Vector3(-2.730f, 2.293f, -3.821f), new Color(1.000f, 0.720f, 0.480f), 0.68f, 4.37f, false),
+        new("Soft bounce _ Bar", new Vector3(2.940f, 2.293f, -3.124f), new Color(1.000f, 0.780f, 0.570f), 0.68f, 4.37f, false),
+        new("Soft bounce _ Southeast", new Vector3(3.317f, 2.293f, 2.310f), new Color(1.000f, 0.720f, 0.510f), 0.68f, 4.37f, false),
+        new("Soft bounce _ Southwest", new Vector3(-2.436f, 2.293f, 1.554f), new Color(1.000f, 0.770f, 0.570f), 0.68f, 4.37f, false),
+        new("Bar pendant _ 1", new Vector3(2.620f, 1.906f, -4.476f), new Color(1.000f, 0.660f, 0.330f), 0.48f, 2.52f, false),
+        new("Bar pendant _ 2", new Vector3(3.737f, 1.906f, -4.476f), new Color(1.000f, 0.660f, 0.330f), 0.48f, 2.52f, false),
+        new("Bar pendant _ 3", new Vector3(4.838f, 1.906f, -4.476f), new Color(1.000f, 0.660f, 0.330f), 0.48f, 2.52f, false),
+        new("Stairwell warm fill", new Vector3(-3.805f, 3.939f, -2.906f), new Color(1.000f, 0.700f, 0.430f), 0.85f, 3.32f, false),
     };
 
     public static readonly Color BackgroundColour = new Color(0.035f, 0.028f, 0.024f);
     public static readonly Color AmbientColour = new Color(0.940f, 0.790f, 0.670f);
     public const float AmbientEnergy = 0.56f;
 
-    /// <summary>Under the wagon-wheel chandelier's hub (it hangs north of the table, past the far side).</summary>
-    public static readonly Vector3 TurretMount = new Vector3(0.000f, 3.505f, -1.915f);
+    /// <summary>The ceiling straight above the table centre.</summary>
+    public static readonly Vector3 TurretMount = new Vector3(0.000f, 2.553f, -0.000f);
 }

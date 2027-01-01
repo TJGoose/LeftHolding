@@ -16,7 +16,8 @@ Source: art-source/tavern/tavern.glb + tavern.tscn (Meshy's Godot export: the ro
   - The round table goes to its own file, exactly 1.9 m across with its top at 0.75 m, so the game can
     scale it to the player count (TableLayout.AuthoredTableDiameter) the way it did the stump.
   - Writes scripts/TavernLayout.cs: the .tscn's lights moved to game space, and where the turret hangs
-    (under the chandelier's hub).
+    (the ceiling above the table), and groups the ceiling, bar canopy and chandelier under
+    "OverheadHidden" (the game hides them in the Tab overhead view).
 
 Outputs: assets/environment/tavern.glb, assets/environment/tavern_table.glb, scripts/TavernLayout.cs.
 Blender axes: Z up; game = (x, z, -y).
@@ -119,13 +120,50 @@ def place_table(table, centre):
 
 
 def turret_mount(centre):
-    """Under the chandelier's hub, in game space."""
-    ch = bpy.data.objects[CHANDELIER]
-    c = ch.matrix_world.translation
-    low = min((ch.matrix_world @ v.co for v in ch.data.vertices
-               if ((ch.matrix_world @ v.co) - c).xy.length < 0.12), key=lambda p: p.z)
-    p = (Vector((c.x, c.y, low.z)) - centre) * SCALE
-    return game(p)
+    """The ceiling straight above the table centre, in game space: the underside of whatever a ray going
+    up from the table meets (the chandelier hangs off to one side and too low to hang the turret from)."""
+    from mathutils.bvhtree import BVHTree
+    hits = []
+    start = Vector((centre.x, centre.y, 1.2 / SCALE))
+    for o in bpy.data.objects:
+        if o.type != "MESH" or o.name in (CHANDELIER, TABLE_NAME):
+            continue
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        tree = BVHTree.FromObject(o, depsgraph)
+        local = o.matrix_world.inverted()
+        origin = local @ start
+        direction = (local.to_3x3() @ Vector((0, 0, 1))).normalized()
+        location, _n, _i, _d = tree.ray_cast(origin, direction)
+        if location is not None:
+            hits.append((o.matrix_world @ location).z)
+    ceiling = min(hits)
+    return game((Vector((centre.x, centre.y, ceiling)) - centre) * SCALE)
+
+
+# Everything overhead: hidden from the Tab overhead view in game (it looks down from above the ceiling
+# height), grouped under one node the game can find.
+OVERHEAD = ("10 · Low oak-beam ceiling and upper stairwell", "11 · Pub bar canopy", CHANDELIER)
+OVERHEAD_GROUP = "OverheadHidden"
+
+
+def group_overhead(root):
+    """(No parent-inverse matrices anywhere: the glTF exporter doesn't keep them.)"""
+    from mathutils import Matrix
+    group = bpy.data.objects.new(OVERHEAD_GROUP, None)
+    bpy.context.scene.collection.objects.link(group)
+    group.parent = root
+    group.matrix_parent_inverse = Matrix.Identity(4)
+    group.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    for name in OVERHEAD:
+        o = bpy.data.objects.get(name)
+        if o is None:
+            continue
+        world = o.matrix_world.copy()
+        o.parent = group
+        o.matrix_parent_inverse = Matrix.Identity(4)
+        o.matrix_basis = group.matrix_world.inverted() @ world
+    bpy.context.view_layer.update()
 
 
 def game(blender_point):
@@ -193,7 +231,7 @@ public static class TavernLayout
     public static readonly Color AmbientColour = {env_colour("ambient_light_color")};
     public const float AmbientEnergy = {float(env["ambient_light_energy"]):.2f}f;
 
-    /// <summary>Under the wagon-wheel chandelier's hub (it hangs north of the table, past the far side).</summary>
+    /// <summary>The ceiling straight above the table centre.</summary>
     public static readonly Vector3 TurretMount = {v3(mount)};
 }}
 """, encoding="utf-8")
@@ -230,6 +268,7 @@ def build():
     shrink_textures()
     place_table(table, centre)
     root = place_room(centre, table)
+    group_overhead(root)
     return root, table, lights, env, mount
 
 
@@ -306,9 +345,9 @@ def preview(glbs=(OUT_ROOM, OUT_TABLE), out=WORK / "tavern_game.png", tag="game"
     WORK.mkdir(parents=True, exist_ok=True)
     shots = [
         ("seat", (0, 1.25, 1.2), (0, 0.55, -1.5), 24),          # your seat (game: z +1.2, eye 1.22)
-        ("room", (3.2, 2.5, 2.8), (-1.0, 1.0, -1.6), 16),
+        ("room", (3.0, 2.0, 2.8), (-1.0, 1.0, -1.6), 16),
         ("fireplace", (0.4, 1.5, 0.9), (1.55, 1.7, 3.9), 22),          # behind your seat (south wall), portrait above
-        ("chandelier", (1.0, 2.0, 0.2), (0.0, 3.2, -1.9), 26),
+        ("chandelier", (1.2, 1.5, 1.2), (0.0, 1.9, -0.8), 22),         # chandelier and the turret
     ]
     images = []
     for label, cam, target, lens in shots:

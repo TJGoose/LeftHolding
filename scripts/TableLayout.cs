@@ -101,8 +101,8 @@ public sealed class TableLayout
 
     // ---- piles (world space) ---------------------------------------------------------------
 
-    /// <summary>Where the turret hangs from: under the tavern's chandelier, past the far side of the table
-    /// (its gun pivots ~0.47 m lower).</summary>
+    /// <summary>Where the turret hangs from: the tavern's ceiling above the table centre (its gun pivots
+    /// ~0.47 m lower).</summary>
     public static readonly Vector3 TurretMount = TavernLayout.TurretMount;
 
     /// <summary>

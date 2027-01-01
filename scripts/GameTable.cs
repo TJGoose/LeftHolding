@@ -55,7 +55,7 @@ public partial class GameTable : Node3D
                 _shadowLights.Add(omni);
         }
 
-        // The chandelier hangs north of the table, so add an unseen light over the table for the cards.
+        // The chandelier hangs off to one side, so add an unseen light over the table for the cards.
         _lamp = new OmniLight3D
         {
             Position = new Vector3(0f, 1.97f, 0f),
@@ -68,7 +68,12 @@ public partial class GameTable : Node3D
         _shadowLights.Add(_lamp);
 
         // The tavern isn't cel-shaded: Meshy painted it in a cartoon style already.
-        AddChild(Placeholder.Spawn(AssetManifest.Room));
+        var room = Placeholder.Spawn(AssetManifest.Room);
+        AddChild(room);
+        // The ceiling, bar canopy and chandelier are grouped under "OverheadHidden" (tools/blender/tavern.py):
+        // the Tab overhead view looks down from above ceiling height, so it doesn't draw them.
+        if (room.FindChild("OverheadHidden", true, false) is { } overhead)
+            SetLayers(overhead, SeatedCamera.OverheadHiddenLayer);
 
         // Table size is set from the player count chosen on the setup screen, and stays for this game.
         float tableScale = TableLayout.RadiusFor(Players) * 2f / TableLayout.AuthoredTableDiameter;
@@ -118,6 +123,15 @@ public partial class GameTable : Node3D
         GetViewport().SetInputAsHandled();
         GetTree().Paused = true;
         _quitDialog.PopupCentered();
+    }
+
+    /// <summary>Puts every mesh under <paramref name="node"/> on <paramref name="layers"/> (lights untouched).</summary>
+    private static void SetLayers(Node node, uint layers)
+    {
+        if (node is GeometryInstance3D geometry)
+            geometry.Layers = layers;
+        foreach (var child in node.GetChildren())
+            SetLayers(child, layers);
     }
 
     public override void _ExitTree()

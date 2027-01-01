@@ -28,7 +28,7 @@ public static class AssetManifest
     /// </summary>
     public static readonly AssetSpec Turret = new(
         "PROP-TURRET", "res://assets/props/turret.glb", new Vector3(0.45f, 0.7f, 0.45f),
-        "TURRET - hangs under the tavern's chandelier (TavernLayout.TurretMount). Origin at the hanging point.");
+        "TURRET - hangs from the tavern's ceiling above the table (TavernLayout.TurretMount). Origin at the hanging point.");
 
     /// <summary>Servo whirr while the turret turns (SFX-TURRET-SERVO).</summary>
     public const string TurretServoSound = "res://assets/audio/turret_servo.wav";
