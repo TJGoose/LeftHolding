@@ -2,7 +2,7 @@
 
 Run from the repo root (needs bpy, pillow):
 
-    python3 tools/blender/meshy_chipmunk.py [export|preview|idles|face|menu]
+    python3 tools/blender/meshy_chipmunk.py [export|preview|idles|face|menu|meshy]
 
   - The startled low-poly in its A-pose, rigged and skinned by Meshy (art-source/chipmunk_rigged/), with its
     own colour and normal maps (art-source/chipmunk_startled/). The A-pose keeps Meshy's own sculpted
@@ -635,7 +635,86 @@ def render_menu_art(out_dir=ROOT / "assets" / "ui" / "menu", samples=40):
         print("MENU", path)
 
 
+# ---- hand-over to Meshy (face expressions) ---------------------------------------------------------------
+
+HANDOFF = WORK / "chipmunk_for_meshy"
+
+
+def export_for_meshy():
+    """The game chipmunk's mesh as it is in the game, for Meshy to make face expressions from: no rig, no
+    outline, no animation, rest (A-)pose, game size (metres, feet at the origin), one material with the
+    full-size colour map (eye whites painted white) and normal map. GLB, FBX and OBJ; zipped with a note.
+    The vertex count and order are the game's, so expressions that keep them can be morph targets as is."""
+    import shutil
+    from PIL import Image
+    mesh, rig = import_base()
+    mesh.data.materials.clear()
+    size = Image.open(COLOUR_TEX).size[0]
+    mat = bpy.data.materials.new("chipmunk")
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes["Principled BSDF"]
+    colour = nodes.new("ShaderNodeTexImage")
+    colour.image = bpy.data.images.load(str(shrink(COLOUR_TEX, size=size, fix=whiten_eyes)))
+    links.new(colour.outputs["Color"], bsdf.inputs["Base Color"])
+    normal_tex = nodes.new("ShaderNodeTexImage")
+    normal_tex.image = bpy.data.images.load(str(shrink(NORMAL_TEX, size=size, fix=flatten_eye_normals)))
+    normal_tex.image.colorspace_settings.name = "Non-Color"
+    normal = nodes.new("ShaderNodeNormalMap")
+    links.new(normal_tex.outputs["Color"], normal.inputs["Color"])
+    links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = 0.85
+    mesh.data.materials.append(mat)
+    place(mesh, rig)
+    for poly in mesh.data.polygons:
+        poly.use_smooth = True
+
+    # Unrigged: drop the armature modifier and the bone weights; the mesh stays in its rest pose.
+    for mod in list(mesh.modifiers):
+        mesh.modifiers.remove(mod)
+    mesh.parent = None
+    mesh.vertex_groups.clear()
+    bpy.data.objects.remove(rig, do_unlink=True)
+    mesh.name = mesh.data.name = "Chipmunk"
+
+    if HANDOFF.exists():
+        shutil.rmtree(HANDOFF)
+    HANDOFF.mkdir(parents=True)
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.export_scene.gltf(filepath=str(HANDOFF / "chipmunk.glb"), export_format="GLB", use_selection=True,
+                              export_yup=True, export_image_format="AUTO", export_skins=False,
+                              export_animations=False, export_morph=False)
+    colour.image.filepath_raw = str(HANDOFF / "chipmunk_color.png")
+    colour.image.save()
+    normal_tex.image.filepath_raw = str(HANDOFF / "chipmunk_normal.png")
+    normal_tex.image.save()
+    bpy.ops.export_scene.fbx(filepath=str(HANDOFF / "chipmunk.fbx"), use_selection=True, path_mode="COPY",
+                             embed_textures=True, add_leaf_bones=False, bake_anim=False)
+    bpy.ops.wm.obj_export(filepath=str(HANDOFF / "chipmunk.obj"), export_selected_objects=True,
+                          export_materials=True, path_mode="RELATIVE", export_uv=True, export_normals=True)
+    verts, faces = len(mesh.data.vertices), len(mesh.data.polygons)
+    (HANDOFF / "README.txt").write_text(f"""Left Holding chipmunk, for making face expressions in Meshy.
+
+chipmunk.glb   mesh + colour and normal maps embedded (use this one if Meshy takes GLB)
+chipmunk.fbx   the same, textures embedded
+chipmunk.obj   the same as OBJ + chipmunk.mtl, with chipmunk_color.png / chipmunk_normal.png
+
+The game's mesh exactly: {verts} vertices, {faces} faces, startled face, rest (A-)pose, no rig,
+0.91 m tall, feet at the origin, facing forward. Eye whites painted white (as in the game).
+
+For the expressions to become morph targets directly, each one needs the SAME mesh back: same vertex
+count ({verts}) and order, same UVs, only the face moved. If Meshy rebuilds the mesh (different count),
+the expressions can still be used, but have to be transferred onto this mesh.
+""")
+    shutil.make_archive(str(HANDOFF), "zip", HANDOFF)
+    print("HANDOFF", str(HANDOFF) + ".zip", verts, "verts", faces, "faces")
+
+
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     what = sys.argv[1] if len(sys.argv) > 1 else "preview"
-    {"export": export, "preview": preview, "idles": preview_idles, "face": preview_face, "menu": render_menu_art}[what]()
+    {"export": export, "preview": preview, "idles": preview_idles, "face": preview_face, "menu": render_menu_art,
+     "meshy": export_for_meshy}[what]()

@@ -108,7 +108,7 @@ scripts/                  Godot (presentation)
 docs/asset-manifest.md    Every asset needed, with sizes, pivots, animations, who made it, Steam AI disclosure
 docs/art-direction.md     Agreed style (Happy Tree Friends-like vibe, original designs)
 tools/blender/            Blender Python: meshy_chipmunk.py (the game chipmunk: the developer's Meshy model and
-                          Meshy's rig; animations, outline, menu poses; export|preview|idles|menu),
+                          Meshy's rig; animations, outline, menu poses, hand-over to Meshy; export|preview|idles|face|menu|meshy),
                           tavern.py (the developer's Meshy tavern: decimate, shrink textures, scale, split the
                           table, write TavernLayout.cs; export|preview), chipmunk.py (old code-built chipmunks),
                           turret.py, environment.py (old tree bar and stump table; the mushroom stool), common.py, export_assets.py [characters|turret|environment],
