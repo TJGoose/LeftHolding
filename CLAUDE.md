@@ -88,8 +88,10 @@ scripts/                  Godot (presentation)
   Main.cs                 App root: MainMenu -> SinglePlayerSetup / SettingsMenu -> GameTable
   MainMenu.cs             Title screen from the developer's art (scene, chipmunk, sign; assets/ui/menu/, made
                           game-ready by tools/textures/menu_art.py), pill buttons, quit + about
-  MenuSky.cs              Sky drawn in code, behind the sub-menus
-  SinglePlayerSetup.cs, SettingsMenu.cs   Sub-menus (built in code)
+  MenuPanel.cs            Sub-menu screen: scene behind, wooden frame (tabbed or single) with title plaque,
+                          close button, Content / TabColumn / BottomLeft / BottomRight for the screen to fill
+  MenuSky.cs              Sky drawn in code (fallback when the menu art is missing)
+  SinglePlayerSetup.cs, SettingsMenu.cs   Sub-menus in MenuPanel (Settings: General/Graphics/Audio/Controls)
   MenuStyle.cs            Shared cartoon look: BuildScreen (sky, title, cream card), CartoonTheme for all
                           controls, FancyButton/MenuButton, PillButton/RoundIconButton (title screen),
                           AddCharacter (posed chipmunks). Colour text with

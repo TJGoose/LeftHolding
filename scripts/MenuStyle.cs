@@ -155,6 +155,16 @@ public static class MenuStyle
         new Color("#f9b10f"), new Color("#ffc53a"), new Color("#e39b06"),
         new Color("#ffe06a"), new Color("#a85a06"), new Color("#6b3505"));
 
+    /// <summary>Red: the close button on the sub-menu frames.</summary>
+    public static readonly PillColours RedPill = new(
+        new Color("#e0352b"), new Color("#f04a3e"), new Color("#c42a21"),
+        new Color("#f6d9a8"), new Color("#6e1a12"), new Color("#5a120c"));
+
+    /// <summary>Green: Reset Defaults.</summary>
+    public static readonly PillColours GreenPill = new(
+        new Color("#4cae2a"), new Color("#5fc236"), new Color("#3d9521"),
+        new Color("#a6e26a"), new Color("#27610f"), new Color("#1d4a0b"));
+
     /// <summary>Navy: everything else on the title screen.</summary>
     public static readonly PillColours NavyPill = new(
         new Color("#34476b"), new Color("#41598a"), new Color("#2a3a58"),
@@ -181,7 +191,6 @@ public static class MenuStyle
         foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" })
             button.AddThemeColorOverride(state, Colors.White);
         button.AddThemeColorOverride("font_disabled_color", new Color(1f, 1f, 1f, 0.55f));
-        button.AddThemeColorOverride("font_outline_color", colours.TextOutline);
         foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color" })
             button.AddThemeColorOverride(state, Colors.White);
         button.AddThemeColorOverride("icon_disabled_color", new Color(1f, 1f, 1f, 0.5f));
@@ -198,9 +207,19 @@ public static class MenuStyle
         StylePill(button, colours, rect.Size.Y);
     }
 
-    private static void StylePill(Button button, PillColours colours, float height)
+    /// <summary>A pill of <paramref name="height"/> inside a container (Back, Start game, tabs): sets its
+    /// minimum size and styles it. <paramref name="roundness"/> 0.5 = full pill, less = rounded rectangle.</summary>
+    public static void SizePillIn(Button button, PillColours colours, Vector2 size, float roundness = 0.5f)
     {
-        int radius = Mathf.RoundToInt(height / 2f);
+        button.CustomMinimumSize = size;
+        StylePill(button, colours, size.Y, roundness);
+    }
+
+    /// <summary>Styles a pill for <paramref name="height"/>: corners, rim, edge, lettering and icon size.</summary>
+    public static void StylePill(Button button, PillColours colours, float height, float roundness = 0.5f)
+    {
+        int radius = Mathf.RoundToInt(height * roundness);
+        button.AddThemeColorOverride("font_outline_color", colours.TextOutline);
         float edge = Mathf.Max(4f, height * 0.08f);
         int rim = Mathf.Max(3, Mathf.RoundToInt(height * 0.065f));
         StyleBoxFlat Face(Color face, float e, float sunk)
@@ -224,8 +243,8 @@ public static class MenuStyle
         button.AddThemeConstantOverride("h_separation", Mathf.RoundToInt(height * 0.2f));
     }
 
-    /// <summary>A round navy icon button (the title screen's quit and about buttons).</summary>
-    public static Button RoundIconButton(string icon, string tooltip)
+    /// <summary>A round icon button: navy by default (the title screen's quit and about buttons).</summary>
+    public static Button RoundIconButton(string icon, string tooltip, PillColours? colours = null)
     {
         var button = new Button
         {
@@ -238,7 +257,7 @@ public static class MenuStyle
         };
         foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color" })
             button.AddThemeColorOverride(state, Colors.White);
-        StylePill(button, NavyPill, 64f);
+        StylePill(button, colours ?? NavyPill, 64f);
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
         {
             var box = (StyleBoxFlat)button.GetThemeStylebox(state);
@@ -250,6 +269,9 @@ public static class MenuStyle
         AddHoverWobble(button);
         return button;
     }
+
+    /// <summary>One of the white menu icons (assets/ui/menu/icons/), or null if missing.</summary>
+    public static Texture2D? Icon(string name) => LoadIcon(name);
 
     private static Texture2D? LoadIcon(string name)
     {

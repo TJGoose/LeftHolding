@@ -3,13 +3,18 @@
 Run: python3 tools/textures/menu_art.py
 
 Sources (art-source/menu/, the developer's): background.png (scene without logo, chipmunk or buttons),
-title.png and chipmunk.png (transparent), mockup.png (the agreed layout, reference only).
+title.png and chipmunk.png (transparent), mockup.png (the agreed layout, reference only);
+pane_tabs.png and pane_single.png (the sub-menu frames, with blank title plaques), plaque.png (a spare
+plaque), settings_mockup.png (reference only).
 
 Outputs (assets/ui/menu/):
   background.jpg   the scene, JPEG
   title_sign.png   the logo, cropped to its edges
   chipmunk_hero.png  the chipmunk, cropped to its edges, at most 1000 px tall
-  icons/play.png, group.png, gear.png, power.png, info.png   white icons drawn here (128 px)
+  pane_tabs.png    the tabbed frame, with the leaves copied over from pane_single so the two match
+  pane_single.png  the frame with one big parchment
+  icons/*.png      white icons drawn here (128 px): play, group, gear, power, info, back, reset, close,
+                   monitor, speaker, keyboard, cards
 """
 import math
 from pathlib import Path
@@ -34,8 +39,37 @@ def cropped(path, max_w=None, max_h=None):
     return image
 
 
+def leaves_onto_tabbed_pane():
+    """The tabbed pane came without the leaves beside its plaque: copy them from the single pane (leaf
+    pixels plus their dark outline), moved out to the tabbed plaque's wider ends."""
+    import cv2
+    single = np.asarray(Image.open(SRC / "pane_single.png").convert("RGBA")).copy()
+    tabs = np.asarray(Image.open(SRC / "pane_tabs.png").convert("RGBA")).copy()
+    r, g, b, a = [single[..., i].astype(int) for i in range(4)]
+    green = ((g > r + 15) & (g > b + 15) & (a > 100)).astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(green, connectivity=8)
+    leaves = np.zeros_like(green)
+    for i in range(1, count):
+        if stats[i, cv2.CC_STAT_AREA] > 200 and stats[i, cv2.CC_STAT_TOP] < 250:
+            leaves[labels == i] = 1
+    contours, _ = cv2.findContours(leaves, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    filled = np.zeros_like(leaves)
+    cv2.drawContours(filled, contours, -1, 1, -1)
+    ring = cv2.dilate(filled, np.ones((9, 9), np.uint8))
+    mask = (filled > 0) | ((ring > 0) & (r + g + b < 200) & (a > 100))
+    half = single.shape[1] // 2
+    for x0, x1, dx in ((0, half, -30), (half, single.shape[1], 40)):   # plaque ends: 470->440, 1060->1100
+        part = np.zeros_like(mask)
+        part[:, x0:x1] = mask[:, x0:x1]
+        ys, xs = np.where(part)
+        tabs[ys, xs + dx] = single[ys, xs]
+    Image.fromarray(tabs).save(OUT / "pane_tabs.png")
+
+
 def art():
     OUT.mkdir(parents=True, exist_ok=True)
+    leaves_onto_tabbed_pane()
+    Image.open(SRC / "pane_single.png").convert("RGBA").save(OUT / "pane_single.png")
     Image.open(SRC / "background.png").convert("RGB").save(OUT / "background.jpg", quality=92)
     cropped(SRC / "title.png", max_w=1200).save(OUT / "title_sign.png")
     cropped(SRC / "chipmunk.png", max_h=1000).save(OUT / "chipmunk_hero.png")
@@ -131,8 +165,95 @@ def info():
     finish(image, "info")
 
 
+def back():
+    image, draw, s = canvas()
+    w = int(0.15 * s)
+    draw.line([(0.2 * s, 0.5 * s), (0.85 * s, 0.5 * s)], fill=WHITE, width=w)
+    draw.line([(0.5 * s, 0.18 * s), (0.2 * s, 0.5 * s), (0.5 * s, 0.82 * s)], fill=WHITE, width=w, joint="curve")
+    for x, y in ((0.85 * s, 0.5 * s), (0.5 * s, 0.18 * s), (0.5 * s, 0.82 * s), (0.2 * s, 0.5 * s)):
+        draw.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=WHITE)
+    finish(image, "back")
+
+
+def reset():
+    image, draw, s = canvas()
+    c, r, w = s / 2, 0.3 * s, int(0.12 * s)
+    end = 300.0
+    draw.arc([c - r, c - r, c + r, c + r], start=20, end=end, fill=WHITE, width=w)
+    t = math.radians(end)
+    p = (c + r * math.cos(t), c + r * math.sin(t))
+    d = (-math.sin(t), math.cos(t))            # along the arc (clockwise on screen)
+    n = (math.cos(t), math.sin(t))             # outwards
+    head = 0.17 * s
+    draw.polygon([(p[0] + d[0] * head, p[1] + d[1] * head),
+                  (p[0] + n[0] * head - d[0] * 0.02 * s, p[1] + n[1] * head - d[1] * 0.02 * s),
+                  (p[0] - n[0] * head - d[0] * 0.02 * s, p[1] - n[1] * head - d[1] * 0.02 * s)], fill=WHITE)
+    finish(image, "reset")
+
+
+def close():
+    image, draw, s = canvas()
+    w = int(0.17 * s)
+    for (x0, y0, x1, y1) in ((0.22, 0.22, 0.78, 0.78), (0.78, 0.22, 0.22, 0.78)):
+        draw.line([(x0 * s, y0 * s), (x1 * s, y1 * s)], fill=WHITE, width=w)
+        for x, y in ((x0, y0), (x1, y1)):
+            draw.ellipse([x * s - w / 2, y * s - w / 2, x * s + w / 2, y * s + w / 2], fill=WHITE)
+    finish(image, "close")
+
+
+def monitor():
+    image, draw, s = canvas()
+    w = int(0.08 * s)
+    draw.rounded_rectangle([0.1 * s, 0.14 * s, 0.9 * s, 0.68 * s], radius=0.07 * s, outline=WHITE, width=w)
+    draw.rectangle([0.44 * s, 0.68 * s, 0.56 * s, 0.82 * s], fill=WHITE)
+    draw.rounded_rectangle([0.28 * s, 0.8 * s, 0.72 * s, 0.9 * s], radius=0.04 * s, fill=WHITE)
+    finish(image, "monitor")
+
+
+def speaker():
+    image, draw, s = canvas()
+    draw.rounded_rectangle([0.08 * s, 0.36 * s, 0.28 * s, 0.64 * s], radius=0.04 * s, fill=WHITE)
+    draw.polygon([(0.24 * s, 0.36 * s), (0.5 * s, 0.14 * s), (0.5 * s, 0.86 * s), (0.24 * s, 0.64 * s)], fill=WHITE)
+    w = int(0.07 * s)
+    for r in (0.2, 0.34):
+        draw.arc([0.5 * s - r * s, 0.5 * s - r * s, 0.5 * s + r * s, 0.5 * s + r * s], start=-50, end=50,
+                 fill=WHITE, width=w)
+    finish(image, "speaker")
+
+
+def keyboard():
+    image, draw, s = canvas()
+    w = int(0.07 * s)
+    draw.rounded_rectangle([0.05 * s, 0.22 * s, 0.95 * s, 0.78 * s], radius=0.08 * s, outline=WHITE, width=w)
+    k = 0.09 * s
+    for row, y in enumerate((0.34, 0.47)):
+        for i in range(6):
+            x = 0.16 * s + i * 0.125 * s + (row * 0.05 * s)
+            draw.rounded_rectangle([x, y * s, x + k, y * s + k], radius=0.02 * s, fill=WHITE)
+    draw.rounded_rectangle([0.27 * s, 0.61 * s, 0.73 * s, 0.61 * s + k], radius=0.02 * s, fill=WHITE)
+    finish(image, "keyboard")
+
+
+def cards():
+    """Three cards fanned from a point below: each white with a clear gap round it."""
+    image, draw, s = canvas()
+    alpha = np.zeros((s, s), np.uint8)
+    for angle in (-22, 0, 22):
+        card = Image.new("L", (s, s), 0)
+        d = ImageDraw.Draw(card)
+        box = [0.34 * s, 0.1 * s, 0.66 * s, 0.62 * s]
+        d.rounded_rectangle(box, radius=0.05 * s, fill=128)                              # the gap
+        d.rounded_rectangle([box[0] + 0.035 * s, box[1] + 0.035 * s, box[2] - 0.035 * s, box[3] - 0.035 * s],
+                            radius=0.03 * s, fill=255)
+        card = np.asarray(card.rotate(-angle, center=(0.5 * s, 0.92 * s), resample=Image.BICUBIC))
+        alpha = np.where(card >= 64, np.where(card > 190, 255, 0), alpha).astype(np.uint8)
+    image = Image.new("RGBA", (s, s), WHITE)
+    image.putalpha(Image.fromarray(alpha))
+    finish(image, "cards")
+
+
 if __name__ == "__main__":
     art()
-    for make in (play, group, gear, power, info):
+    for make in (play, group, gear, power, info, back, reset, close, monitor, speaker, keyboard, cards):
         make()
     print("WROTE", OUT)

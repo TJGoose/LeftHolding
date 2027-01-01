@@ -11,7 +11,7 @@ namespace LeftHolding.Game;
 /// The deck starts at the recommended size for the player count and can only be raised, in steps
 /// of the larger recommended decks (RuleSet.DeckOptions). Changing the player count resets it.
 /// The burn rule defaults to the deck's copies per rank (Off, or 4 up to that), and resets with the deck.
-/// Later: bot difficulty, house rules, etc.
+/// Later: bot difficulty, house rules, etc. Shown in the single-parchment wooden frame (<see cref="MenuPanel"/>).
 /// </summary>
 public partial class SinglePlayerSetup : Control
 {
@@ -46,12 +46,23 @@ public partial class SinglePlayerSetup : Control
 
     private RuleSet Rules => RuleSet.Default.WithDeck(Deck) with { SameRankBurnLength = BurnRun };
 
+    private MenuPanel _panel = null!;
+    private Button _start = null!;
+    private Button _back = null!;
+
     public override void _Ready()
     {
-        var column = MenuStyle.BuildScreen(this, "SINGLE PLAYER");
-        MenuStyle.AddCharacter(this, "chipmunk_chestnut_wave", new Vector2(0.17f, 0.98f), 330f, mirror: true);
-        MenuStyle.AddCharacter(this, "chipmunk_honey_cheer", new Vector2(0.83f, 0.98f), 330f, mirror: false,
-            phase: 1.2f, delay: 0.3f);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _panel = new MenuPanel(MenuPanel.Kind.Single, "Single Player", "cards");
+        AddChild(_panel);
+        _panel.ClosePressed += () => BackPressed?.Invoke();
+
+        // The parchment scrolls if the advanced options don't fit.
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _panel.Content.AddChild(scroll);
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 12);
+        scroll.AddChild(column);
 
         // ---- players ----
         column.AddChild(MenuStyle.Caption("Players at the table"));
@@ -159,19 +170,27 @@ public partial class SinglePlayerSetup : Control
 
         _advanced.AddChild(MenuStyle.Gap(24f));
 
-        column.AddChild(MenuStyle.Gap(16f));
+        // ---- start / back, under the frame ----
+        _start = MenuStyle.PillButton("Start game", "play", MenuStyle.GoldPill);
+        _start.Pressed += () => StartPressed?.Invoke(_players, Rules);
+        _panel.BottomRight.AddChild(_start);
 
-        // ---- start / back ----
-        var start = MenuStyle.MenuButton("Start game");
-        start.Pressed += () => StartPressed?.Invoke(_players, Rules);
-        column.AddChild(start);
+        _back = MenuStyle.PillButton("Back", "back", MenuStyle.NavyPill);
+        _back.Pressed += () => BackPressed?.Invoke();
+        _panel.BottomLeft.AddChild(_back);
 
-        var back = MenuStyle.MenuButton("Back");
-        back.Pressed += () => BackPressed?.Invoke();
-        column.AddChild(back);
+        _panel.Resized += SizeBottomButtons;
+        SizeBottomButtons();
 
         SetPlayers(_players);
-        start.GrabFocus();
+        _start.GrabFocus();
+    }
+
+    private void SizeBottomButtons()
+    {
+        float h = _panel.BottomButtonHeight;
+        MenuStyle.SizePillIn(_back, MenuStyle.NavyPill, new Vector2(h * 2.9f, h));
+        MenuStyle.SizePillIn(_start, MenuStyle.GoldPill, new Vector2(h * 3.9f, h));
     }
 
     public override void _UnhandledInput(InputEvent @event)
