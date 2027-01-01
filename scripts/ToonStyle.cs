@@ -79,11 +79,14 @@ public static class ToonStyle
         toon.Metallic = 0f;
         toon.Roughness = 1f;
 
-        // Parts coloured per vertex (the chipmunk's muzzle, lip line and mouth): use those colours, and no
-        // emission (it can't follow them, so it would wash them out to white).
+        // Parts coloured per vertex (the chipmunk's muzzle, lip line and mouth): use those colours. Emission
+        // can't follow vertex colours, so instead of the 35% glow the textured parts get, they're made 35%
+        // brighter, so the muzzle matches the fur round it. The colours are sRGB (like the textures).
         if (vertexColours)
         {
             toon.VertexColorUseAsAlbedo = true;
+            toon.VertexColorIsSrgb = true;
+            toon.AlbedoColor = new Color(1.35f, 1.35f, 1.35f);
             toon.EmissionEnabled = false;
             return toon;
         }
