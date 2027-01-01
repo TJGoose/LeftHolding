@@ -145,7 +145,8 @@ the deck proposal and the Python balancing sim.
   left. A chosen same-rank burn length longer than the round's deck allows becomes "all copies".
   The table never resizes during a match.
 - The table sits in the tavern (Meshy's room, scaled so its table top is at 0.75 m); the table itself still
-  scales with the player count. The turret hangs under the chandelier, past the far side of the table.
+  scales with the player count. Single storey, low beamed ceiling (~2.5 m): the turret hangs from the ceiling
+  above the table; the ceiling, bar canopy and chandelier are hidden in the Tab overhead view.
 - The turret is presentation only: it aims at whoever's turn it is (servo whirr + clicks; nervous animation
   while targeted; a relieved grin when it moves off) and at each round's end turns on the loser and fires (opponent: red splash,
   head snaps back then slumps onto the table edge for the rest of the match, blood decal on the table;

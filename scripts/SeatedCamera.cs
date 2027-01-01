@@ -25,7 +25,7 @@ public partial class SeatedCamera : Camera3D
     private const double GlideSeconds = 0.45;
     private const float AdminMaxPitch = 1.45f;
     private const float AdminMinHeight = 0.9f;
-    private const float AdminMaxHeight = 3.6f;
+    private const float AdminMaxHeight = 2.3f;   // just under the tavern's low ceiling
     private const float AdminHeightStep = 0.15f;
 
     /// <summary>
