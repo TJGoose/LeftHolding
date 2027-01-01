@@ -18,15 +18,15 @@ public partial class MainMenu : Control
     // Layout, as fractions of the window (measured off the mockup).
     private const float ChipmunkFeetX = 0.255f;
     private const float ChipmunkFeetY = 0.865f;
-    private const float ChipmunkHeight = 0.74f;   // of the window height
+    private const float ChipmunkHeight = 0.52f;   // of the window height
     private const float SignCentreX = 0.745f;
-    private const float SignTop = 0.035f;
-    private const float SignMaxWidth = 0.44f;     // of the window width
-    private const float SignMaxHeight = 0.38f;    // of the window height
+    private const float SignTop = 0.06f;
+    private const float SignMaxWidth = 0.31f;     // of the window width
+    private const float SignMaxHeight = 0.27f;    // of the window height
     private const float ButtonsCentreX = 0.745f;
-    private const float ButtonWidth = 0.32f;      // of the window width
-    private const float ButtonHeight = 0.112f;    // of the window height
-    private static readonly float[] ButtonCentresY = { 0.515f, 0.645f, 0.77f };
+    private const float ButtonWidth = 0.224f;      // of the window width
+    private const float ButtonHeight = 0.078f;    // of the window height
+    private static readonly float[] ButtonCentresY = { 0.43f, 0.525f, 0.62f };
 
     private TextureRect? _chipmunk;
     private Control? _sign;
@@ -101,7 +101,7 @@ public partial class MainMenu : Control
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
 
-    /// <summary>The chipmunk on the rock: pops up, then breathes (a slow squash and stretch from the feet).</summary>
+    /// <summary>The chipmunk on the rock: pops up from its feet.</summary>
     private void AddChipmunk()
     {
         const string path = MenuStyle.MenuArt + "chipmunk_hero.png";
@@ -122,17 +122,9 @@ public partial class MainMenu : Control
         pop.TweenInterval(0.15);
         pop.TweenProperty(_chipmunk, "scale", Vector2.One, 0.5)
             .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-        pop.TweenCallback(Callable.From(() =>
-        {
-            var breathe = _chipmunk.CreateTween().SetLoops();
-            breathe.TweenProperty(_chipmunk, "scale", new Vector2(1.012f, 0.985f), 1.3)
-                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-            breathe.TweenProperty(_chipmunk, "scale", new Vector2(0.992f, 1.015f), 1.3)
-                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        }));
     }
 
-    /// <summary>The wooden sign: drops in with a bounce, then gently breathes.</summary>
+    /// <summary>The wooden sign: pops in with a bounce.</summary>
     private void AddSign()
     {
         const string path = MenuStyle.MenuArt + "title_sign.png";
@@ -157,14 +149,6 @@ public partial class MainMenu : Control
         var drop = _sign.CreateTween().SetParallel();
         drop.TweenProperty(_sign, "scale", Vector2.One, 0.7).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
         drop.TweenProperty(_sign, "modulate:a", 1f, 0.25);
-        drop.Chain().TweenCallback(Callable.From(() =>
-        {
-            var breathe = _sign.CreateTween().SetLoops();
-            breathe.TweenProperty(_sign, "scale", new Vector2(1.025f, 1.025f), 1.4)
-                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-            breathe.TweenProperty(_sign, "scale", Vector2.One, 1.4)
-                .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
-        }));
     }
 
     private static void PopIn(Control control, double delay)
