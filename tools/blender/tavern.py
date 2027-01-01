@@ -299,33 +299,30 @@ ROUND, BENCH, OAK = "round-pedestal-table", "green-straight-banquette", "rectang
 
 # (model, x, z, facing, against-wall direction or None). facing is degrees, or ("at", x, z, tweak) to face a
 # point (chairs face their table, turned a few degrees so they don't look lined up).
-BOOTH, NW, EAST, SE, SW = (0.95, -4.55), (-3.05, -4.75), (4.45, -0.45), (4.05, 3.0), (-1.95, 3.15)
+NW_ROUND, NW_OAK, EAST, SE = (-3.5, -4.6), (-3.55, -2.95), (4.1, 0.9), (4.05, 3.0)
 FURNITURE = [
-    # North wall, between the door and the bar (behind the far chipmunk): a banquette booth.
-    (BENCH, 0.95, -5.0, 0, "north"),
-    (OAK, *BOOTH, 2, None),
-    (CHAIR, 0.62, -3.88, ("at", *BOOTH, -6), None),
-    (CHAIR, 1.33, -3.92, ("at", *BOOTH, 9), None),
-    # North-west, beside the door: a small round table with two stools.
-    (ROUND, *NW, 0, None),
-    (STOOL, -3.72, -4.55, 20, None),
-    (STOOL, -2.5, -4.2, -35, None),
-    # East wall, under the window: a round table, a stool and a chair pulled out.
-    (ROUND, *EAST, 0, None),
-    (STOOL, 4.85, -1.15, 10, None),
-    (CHAIR, 3.7, -0.15, ("at", *EAST, -14), None),
-    # South-east corner, past the fireplace: the corner banquette with a round table and a chair.
+    # North-west corner (by the door, under the top of the stairs): a corner banquette, long side along the
+    # west wall, with a round table in the corner and the oak table along the long side, and chairs.
+    (CORNER, -4.0, -4.9, 0, "northwest"),
+    (ROUND, *NW_ROUND, 0, None),
+    (CHAIR, -2.75, -4.85, ("at", *NW_ROUND, 8), None),
+    (OAK, *NW_OAK, 90, None),
+    (CHAIR, -2.7, -3.3, ("at", *NW_OAK, -4), None),
+    (CHAIR, -2.72, -2.6, ("at", *NW_OAK, 7), None),
+    # South-east corner, past the fireplace: the corner banquette, extended up the east wall with the straight
+    # piece, a round table at each, and a chair.
     (CORNER, 4.2, 3.2, 0, "southeast"),
+    (BENCH, 4.9, 0.85, -90, "east"),
     (ROUND, *SE, 0, None),
     (CHAIR, 3.3, 2.3, ("at", *SE, 12), None),
-    # South-west, between the stairs and the fireplace: a round table for two.
-    (ROUND, *SW, 0, None),
-    (CHAIR, -2.72, 3.05, ("at", *SW, 5), None),
-    (CHAIR, -1.2, 3.32, ("at", *SW, -8), None),
-    (STOOL, -1.7, 2.35, 0, None),
+    (ROUND, *EAST, 0, None),
+    (CHAIR, 3.35, 0.55, ("at", *EAST, -14), None),
 ]
-# Corner banquette: backs along +Y and +X (Blender); turned -90 degrees they face the south and east walls.
-CORNER_FACING = {"southeast": -90}
+# Meshy props moved (game x, z of their floor centre).
+MOVE = {"FBX · Acorn barrel": (1.6, -4.45)}      # from beside the bar's east end to its west end
+# Corner banquette: backs along +Y and +X (Blender); turned -90 degrees they're against the south and east
+# walls, turned +90 against the west and north (long side west).
+CORNER_FACING = {"southeast": -90, "northwest": 90}
 
 
 def game_to_blender(x, z, y=0.0):
@@ -352,6 +349,47 @@ def piece_bounds(objects):
             Vector((max(p.x for p in points), max(p.y for p in points))))
 
 
+# The two posts under the stair landing (game x, z): the developer asked for them to go, which frees the
+# space under the landing. They're faces inside the stair mesh; every face wholly inside a post's box is cut.
+STAIRS = "Stair · straight flight and rectangular landing"
+POSTS = ((-3.215, -1.165), (-3.215, -3.625))
+POST_HALF = 0.11                                   # half the post's width, plus a little
+POST_TOP = 2.27
+
+
+def remove_stair_posts():
+    import bmesh
+    o = bpy.data.objects[STAIRS]
+    world = o.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    doomed = []
+    for face in bm.faces:
+        points = [world @ v.co for v in face.verts]
+        for x, z in POSTS:
+            if all(abs(p.x - x) <= POST_HALF and abs(-p.y - z) <= POST_HALF and p.z <= POST_TOP for p in points):
+                doomed.append(face)
+                break
+    bmesh.ops.delete(bm, geom=doomed, context="FACES")
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    print(f"REMOVED the stair posts ({len(doomed)} faces)")
+
+
+def move_props():
+    for name, (x, z) in MOVE.items():
+        o = bpy.data.objects[name]
+        lo, hi = piece_bounds(descendants(o))
+        centre = (lo + hi) / 2
+        target = game_to_blender(x, z)
+        world = o.matrix_world.copy()
+        world.translation += Vector((target.x - centre.x, target.y - centre.y, 0))
+        o.matrix_world = world
+        bpy.context.view_layer.update()
+        print(f"MOVED {name} to ({x}, {z})")
+
+
 def add_furniture(table):
     """Imports and places FURNITURE under an unscaled "Furniture" root (exported with the room)."""
     import math
@@ -376,7 +414,8 @@ def add_furniture(table):
         bpy.context.view_layer.update()
         if wall:
             ignore = set(new) | {table} | set(placed)
-            directions = {"north": [(0, -1)], "southeast": [(1, 0), (0, 1)]}[wall]
+            directions = {"north": [(0, -1)], "east": [(1, 0)], "west": [(-1, 0)],
+                          "southeast": [(1, 0), (0, 1)], "northwest": [(-1, 0), (0, -1)]}[wall]
             for dx, dz in directions:
                 hit = wall_hit((x, z), (dx, dz), ignore)
                 lo, hi = piece_bounds(new)
@@ -403,6 +442,8 @@ def build():
     root = place_room(centre, table)
     group_overhead(root)
     bpy.context.view_layer.update()
+    remove_stair_posts()
+    move_props()
     furniture = add_furniture(table)
     return root, table, lights, env, mount, furniture
 
