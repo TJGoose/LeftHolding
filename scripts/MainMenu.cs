@@ -84,7 +84,7 @@ public partial class MainMenu : Control
     private void AddBackground()
     {
         const string path = MenuStyle.MenuArt + "background.jpg";
-        if (!ResourceLoader.Exists(path))
+        if (MenuStyle.LoadTexture(path) == null)
         {
             AddChild(new MenuSky());
             return;
@@ -92,7 +92,7 @@ public partial class MainMenu : Control
 
         var background = new TextureRect
         {
-            Texture = GD.Load<Texture2D>(path),
+            Texture = MenuStyle.LoadTexture(path),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
             MouseFilter = MouseFilterEnum.Ignore,
@@ -105,12 +105,12 @@ public partial class MainMenu : Control
     private void AddChipmunk()
     {
         const string path = MenuStyle.MenuArt + "chipmunk_hero.png";
-        if (!ResourceLoader.Exists(path))
+        if (MenuStyle.LoadTexture(path) == null)
             return;
 
         _chipmunk = new TextureRect
         {
-            Texture = GD.Load<Texture2D>(path),
+            Texture = MenuStyle.LoadTexture(path),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.Scale,
             MouseFilter = MouseFilterEnum.Ignore,
@@ -136,11 +136,11 @@ public partial class MainMenu : Control
     private void AddSign()
     {
         const string path = MenuStyle.MenuArt + "title_sign.png";
-        if (ResourceLoader.Exists(path))
+        if (MenuStyle.LoadTexture(path) != null)
         {
             _sign = new TextureRect
             {
-                Texture = GD.Load<Texture2D>(path),
+                Texture = MenuStyle.LoadTexture(path),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.Scale,
                 MouseFilter = MouseFilterEnum.Ignore,

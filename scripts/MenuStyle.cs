@@ -273,10 +273,36 @@ public static class MenuStyle
     /// <summary>One of the white menu icons (assets/ui/menu/icons/), or null if missing.</summary>
     public static Texture2D? Icon(string name) => LoadIcon(name);
 
-    private static Texture2D? LoadIcon(string name)
+    private static Texture2D? LoadIcon(string name) => LoadTexture(MenuArt + "icons/" + name + ".png");
+
+    private static readonly System.Collections.Generic.Dictionary<string, Texture2D?> Textures = new();
+
+    /// <summary>
+    /// A menu image, or null if the file isn't there. Normally the imported texture; if Godot hasn't
+    /// imported the file yet (new art pulled in while the editor was closed, and the game started from
+    /// Rider), it reads the image file itself so the menus still show it. Exported builds always have the
+    /// imported one. Cached, so each file is read once.
+    /// </summary>
+    public static Texture2D? LoadTexture(string path)
     {
-        string path = MenuArt + "icons/" + name + ".png";
-        return ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+        if (Textures.TryGetValue(path, out var cached))
+            return cached;
+
+        Texture2D? texture = null;
+        if (ResourceLoader.Exists(path))
+        {
+            texture = GD.Load<Texture2D>(path);
+        }
+        else if (FileAccess.FileExists(path))
+        {
+            GD.PushWarning($"{path} isn't imported yet (open the project in the Godot editor once); reading the file directly.");
+            var image = Image.LoadFromFile(ProjectSettings.GlobalizePath(path));
+            if (image != null && !image.IsEmpty())
+                texture = ImageTexture.CreateFromImage(image);
+        }
+
+        Textures[path] = texture;
+        return texture;
     }
 
     /// <summary>A smaller block button for sub-menus (Start game, Back, Restore defaults...).</summary>
@@ -610,10 +636,9 @@ public static class MenuStyle
         float phase = 0f, float delay = 0.2f)
     {
         string path = MenuArt + file + ".png";
-        if (!ResourceLoader.Exists(path))
+        if (LoadTexture(path) is not { } texture)
             return;
 
-        var texture = GD.Load<Texture2D>(path);
         float width = height * texture.GetWidth() / texture.GetHeight();
         var character = new TextureRect
         {

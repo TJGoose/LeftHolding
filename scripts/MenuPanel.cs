@@ -95,11 +95,11 @@ public partial class MenuPanel : Control
         AddBackground();
 
         string panePath = _kind == Kind.Tabs ? TabsPane : SinglePane;
-        if (_kind == Kind.Portrait && ResourceLoader.Exists(PortraitFrame) && ResourceLoader.Exists(PortraitPlaque))
+        if (_kind == Kind.Portrait && MenuStyle.LoadTexture(PortraitFrame) != null && MenuStyle.LoadTexture(PortraitPlaque) != null)
         {
             _frame = new NinePatchRect
             {
-                Texture = GD.Load<Texture2D>(PortraitFrame),
+                Texture = MenuStyle.LoadTexture(PortraitFrame),
                 PatchMarginLeft = PortraitMargin,
                 PatchMarginTop = PortraitMargin,
                 PatchMarginRight = PortraitMargin,
@@ -109,18 +109,18 @@ public partial class MenuPanel : Control
             AddChild(_frame);
             _plaque = new TextureRect
             {
-                Texture = GD.Load<Texture2D>(PortraitPlaque),
+                Texture = MenuStyle.LoadTexture(PortraitPlaque),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.Scale,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             AddChild(_plaque);
         }
-        else if (_kind != Kind.Portrait && ResourceLoader.Exists(panePath))
+        else if (_kind != Kind.Portrait && MenuStyle.LoadTexture(panePath) != null)
         {
             _pane = new TextureRect
             {
-                Texture = GD.Load<Texture2D>(panePath),
+                Texture = MenuStyle.LoadTexture(panePath),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.Scale,
                 MouseFilter = MouseFilterEnum.Ignore,
@@ -181,7 +181,7 @@ public partial class MenuPanel : Control
     private void AddBackground()
     {
         const string path = MenuStyle.MenuArt + "background.jpg";
-        if (!ResourceLoader.Exists(path))
+        if (MenuStyle.LoadTexture(path) == null)
         {
             AddChild(new MenuSky { RayCentre = new Vector2(0.5f, 0.06f) });
             return;
@@ -189,7 +189,7 @@ public partial class MenuPanel : Control
 
         var background = new TextureRect
         {
-            Texture = GD.Load<Texture2D>(path),
+            Texture = MenuStyle.LoadTexture(path),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
             MouseFilter = MouseFilterEnum.Ignore,
