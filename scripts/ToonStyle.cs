@@ -45,7 +45,8 @@ public static class ToonStyle
                 if (source.EmissionEnabled)
                     continue;
 
-                mesh.SetSurfaceOverrideMaterial(i, Toon(source));
+                bool vertexColours = (mesh.Mesh.SurfaceGetFormat(i) & Mesh.ArrayFormat.Color) != 0;
+                mesh.SetSurfaceOverrideMaterial(i, Toon(source, vertexColours));
             }
         }
 
@@ -58,24 +59,40 @@ public static class ToonStyle
     /// same colour so the cartoon colours stay bright even in shadow. Keeps the material's name and
     /// texture (faces are swapped later by <see cref="ChipmunkFace"/>).
     /// </summary>
-    private static StandardMaterial3D Toon(StandardMaterial3D source)
+    private static StandardMaterial3D Toon(StandardMaterial3D source, bool vertexColours)
     {
         var toon = (StandardMaterial3D)source.Duplicate();
         toon.ResourceName = source.ResourceName;
+
+        // The chipmunk's eyes are drawn flat (no light or shadow), so the whites stay white and the pupils
+        // dark in any light.
+        if (source.ResourceName.Contains("Eyes"))
+        {
+            toon.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+            toon.EmissionEnabled = false;
+            return toon;
+        }
+
         toon.DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Toon;
         toon.SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled;
         toon.Metallic = 0f;
         toon.Roughness = 1f;
+
+        // Parts coloured per vertex (the chipmunk's muzzle, lip line and mouth): use those colours, and no
+        // emission (it can't follow them, so it would wash them out to white).
+        if (vertexColours)
+        {
+            toon.VertexColorUseAsAlbedo = true;
+            toon.EmissionEnabled = false;
+            return toon;
+        }
+
         toon.EmissionEnabled = true;
         toon.EmissionEnergyMultiplier = 1f;
         // Emission colour x texture, so tinted textures (e.g. the darker ceiling wood) keep their tint.
         toon.Emission = toon.AlbedoColor * 0.35f;
         if (toon.AlbedoTexture is not null)
             toon.EmissionTexture = toon.AlbedoTexture;
-
-        // The chipmunk's eyes stay bright in any light, so the whites never turn grey in shadow.
-        if (source.ResourceName.Contains("Eyes"))
-            toon.Emission = new Color(0.9f, 0.9f, 0.9f) * toon.AlbedoColor;
 
         return toon;
     }
