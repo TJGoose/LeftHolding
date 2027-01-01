@@ -2,7 +2,7 @@
 
 Run from the repo root (needs bpy, pillow):
 
-    python3 tools/blender/tavern.py [export|preview]
+    python3 tools/blender/tavern.py [export|preview|plan]
 
 Source: art-source/tavern/tavern.glb + tavern.tscn (Meshy's Godot export: the room, embedded textures,
 24 reference cameras; the .tscn holds its lights and environment).
@@ -15,6 +15,7 @@ Source: art-source/tavern/tavern.glb + tavern.tscn (Meshy's Godot export: the ro
     like Meshy's "01 South".
   - The round table goes to its own file, exactly 1.9 m across with its top at 0.75 m, so the game can
     scale it to the player count (TableLayout.AuthoredTableDiameter) the way it did the stump.
+  - Adds the developer's pub furniture (art-source/pub_furniture/, FURNITURE) around the walls.
   - Writes scripts/TavernLayout.cs: the .tscn's lights moved to game space, and where the turret hangs
     (the ceiling above the table), and groups the ceiling, bar canopy and chandelier under
     "OverheadHidden" (the game hides them in the Tab overhead view).
@@ -285,6 +286,113 @@ def descendants(o):
     return out
 
 
+# ---- pub furniture ----------------------------------------------------------------------------------------
+# The developer's furniture (art-source/pub_furniture/, game scale already: origin on the floor, front -Y in
+# Blender = +Z in game). Set out in small groups around the walls, clear of the rug and the game table, the
+# stairs, the door and the fireplace. Positions are game metres (x, z) after the room is placed; "facing" is
+# the game direction the front points, in degrees: 0 = +Z (south, towards your seat), 90 = +X (east),
+# 180 = -Z (north, the door), -90 = -X (west). Pieces marked against a wall are pushed back until they
+# touch it (ray-cast), so they sit flush whatever the room's exact wall depth.
+FURNITURE_DIR = ROOT / "art-source" / "pub_furniture"
+CHAIR, CORNER, STOOL = "burgundy-pub-chair", "green-corner-banquette", "green-pub-stool"
+ROUND, BENCH, OAK = "round-pedestal-table", "green-straight-banquette", "rectangular-oak-table"
+
+# (model, x, z, facing, against-wall direction or None). facing is degrees, or ("at", x, z, tweak) to face a
+# point (chairs face their table, turned a few degrees so they don't look lined up).
+BOOTH, NW, EAST, SE, SW = (0.95, -4.55), (-3.05, -4.75), (4.45, -0.45), (4.05, 3.0), (-1.95, 3.15)
+FURNITURE = [
+    # North wall, between the door and the bar (behind the far chipmunk): a banquette booth.
+    (BENCH, 0.95, -5.0, 0, "north"),
+    (OAK, *BOOTH, 2, None),
+    (CHAIR, 0.62, -3.88, ("at", *BOOTH, -6), None),
+    (CHAIR, 1.33, -3.92, ("at", *BOOTH, 9), None),
+    # North-west, beside the door: a small round table with two stools.
+    (ROUND, *NW, 0, None),
+    (STOOL, -3.72, -4.55, 20, None),
+    (STOOL, -2.5, -4.2, -35, None),
+    # East wall, under the window: a round table, a stool and a chair pulled out.
+    (ROUND, *EAST, 0, None),
+    (STOOL, 4.85, -1.15, 10, None),
+    (CHAIR, 3.7, -0.15, ("at", *EAST, -14), None),
+    # South-east corner, past the fireplace: the corner banquette with a round table and a chair.
+    (CORNER, 4.2, 3.2, 0, "southeast"),
+    (ROUND, *SE, 0, None),
+    (CHAIR, 3.3, 2.3, ("at", *SE, 12), None),
+    # South-west, between the stairs and the fireplace: a round table for two.
+    (ROUND, *SW, 0, None),
+    (CHAIR, -2.72, 3.05, ("at", *SW, 5), None),
+    (CHAIR, -1.2, 3.32, ("at", *SW, -8), None),
+    (STOOL, -1.7, 2.35, 0, None),
+]
+# Corner banquette: backs along +Y and +X (Blender); turned -90 degrees they face the south and east walls.
+CORNER_FACING = {"southeast": -90}
+
+
+def game_to_blender(x, z, y=0.0):
+    return Vector((x, -z, y))
+
+
+def wall_hit(origin, direction, ignore):
+    """Distance along a game-space direction to the first room surface, at knee height."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    start = game_to_blender(origin[0], origin[1], 0.35)
+    d = game_to_blender(direction[0], direction[1]).normalized()
+    while True:
+        hit, location, _, _, obj, _ = bpy.context.scene.ray_cast(depsgraph, start, d)
+        if not hit:
+            return None
+        if obj not in ignore:
+            return location
+        start = location + d * 1e-3
+
+
+def piece_bounds(objects):
+    points = [o.matrix_world @ Vector(c) for o in objects if o.type == "MESH" for c in o.bound_box]
+    return (Vector((min(p.x for p in points), min(p.y for p in points))),
+            Vector((max(p.x for p in points), max(p.y for p in points))))
+
+
+def add_furniture(table):
+    """Imports and places FURNITURE under an unscaled "Furniture" root (exported with the room)."""
+    import math
+    group = bpy.data.objects.new("Furniture", None)
+    bpy.context.scene.collection.objects.link(group)
+    placed = []
+    for model, x, z, facing, wall in FURNITURE:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(FURNITURE_DIR / f"{model}.glb"))
+        new = list(set(bpy.data.objects) - before)
+        tops = [o for o in new if o.parent is None]
+        piece = bpy.data.objects.new(model, None)
+        bpy.context.scene.collection.objects.link(piece)
+        for o in tops:
+            o.parent = piece                              # piece is at the origin: identity parent inverse
+        if isinstance(facing, tuple):                     # ("at", x, z, tweak): face that point
+            _, tx, tz, tweak = facing
+            facing = math.degrees(math.atan2(tx - x, tz - z)) + tweak
+        yaw = CORNER_FACING.get(wall, facing) if model == CORNER else facing
+        piece.rotation_euler = (0, 0, math.radians(yaw))
+        piece.location = game_to_blender(x, z)
+        bpy.context.view_layer.update()
+        if wall:
+            ignore = set(new) | {table} | set(placed)
+            directions = {"north": [(0, -1)], "southeast": [(1, 0), (0, 1)]}[wall]
+            for dx, dz in directions:
+                hit = wall_hit((x, z), (dx, dz), ignore)
+                lo, hi = piece_bounds(new)
+                d = game_to_blender(dx, dz)
+                # How far the piece's back edge is from the wall along d; close the gap (leave 1 cm).
+                back = hi.x if d.x > 0 else lo.x if d.x < 0 else hi.y if d.y > 0 else lo.y
+                wall_at = hit.x if d.x else hit.y
+                gap = (wall_at - back) * (1 if (d.x + d.y) > 0 else -1) - 0.01
+                piece.location += d * gap
+                bpy.context.view_layer.update()
+                print(f"FURNITURE {model} pushed {gap:+.2f} m to the {wall} wall")
+        piece.parent = group
+        placed += new
+    return group
+
+
 def build():
     table, centre = import_tavern()
     lights, env = tscn_lights(centre)
@@ -294,12 +402,14 @@ def build():
     place_table(table, centre)
     root = place_room(centre, table)
     group_overhead(root)
-    return root, table, lights, env, mount
+    bpy.context.view_layer.update()
+    furniture = add_furniture(table)
+    return root, table, lights, env, mount, furniture
 
 
 def export():
-    root, table, lights, env, mount = build()
-    export_glb(OUT_ROOM, descendants(root))
+    root, table, lights, env, mount, furniture = build()
+    export_glb(OUT_ROOM, descendants(root) + descendants(furniture))
     export_glb(OUT_TABLE, [table])
     write_layout(lights, env, mount)
 
@@ -395,6 +505,48 @@ def preview(glbs=(OUT_ROOM, OUT_TABLE), out=WORK / "tavern_game.png", tag="game"
     print("PREVIEW", out)
 
 
+def plan(out=WORK / "tavern_plan.png"):
+    """Top-down floor plan of the exported room (ceiling hidden), 1 m grid, game axes: +X right, +Z down."""
+    import common
+    reset()
+    for g in (OUT_ROOM, OUT_TABLE):
+        bpy.ops.import_scene.gltf(filepath=str(g))
+    for o in bpy.data.objects:
+        if o.type == "CAMERA":
+            o.hide_render = True
+    group = bpy.data.objects.get(OVERHEAD_GROUP)
+    if group:
+        for o in descendants(group):
+            o.hide_render = True
+    # Grid lines every metre (thin red boxes just above the floor).
+    material = bpy.data.materials.new("Grid")
+    material.use_nodes = True
+    material.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 0, 0, 1)
+    material.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 3
+    for i in range(-7, 8):
+        for size, loc in (((0.015, 16, 0.01), (i, 0, 0.02)), ((16, 0.015, 0.01), (0, i, 0.02))):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+            cube = bpy.context.object
+            cube.scale = size
+            cube.data.materials.append(material)
+    sun = bpy.data.lights.new("Sun", "SUN")
+    sun.energy = 4
+    so = bpy.data.objects.new("Sun", sun)
+    bpy.context.scene.collection.objects.link(so)
+    common.setup_render(900, 900, samples=12)
+    camera = bpy.data.cameras.new("Plan")
+    camera.type = "ORTHO"
+    camera.ortho_scale = 14
+    co = bpy.data.objects.new("Plan", camera)
+    co.location = (0, 0, 2.3)
+    bpy.context.scene.collection.objects.link(co)
+    bpy.context.scene.camera = co
+    camera.clip_end = 3
+    WORK.mkdir(parents=True, exist_ok=True)
+    common.render(out)
+    print("PREVIEW", out)
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "export"
-    {"export": export, "preview": preview}[what]()
+    {"export": export, "preview": preview, "plan": plan}[what]()

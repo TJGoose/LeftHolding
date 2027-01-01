@@ -123,7 +123,7 @@ tools/blender/            Blender Python: chipmunk_v5.py (the game chipmunk: the
                           meshy_chipmunk.py (the previous chipmunk: the developer's Meshy model and
                           Meshy's rig; animations, outline, menu poses; export|preview|idles|menu),
                           tavern.py (the developer's Meshy tavern: decimate, shrink textures, scale, split the
-                          table, write TavernLayout.cs; export|preview), chipmunk.py (old code-built chipmunks),
+                          table, add the pub furniture (FURNITURE), write TavernLayout.cs; export|preview|plan), chipmunk.py (old code-built chipmunks),
                           turret.py, environment.py (old tree bar and stump table; the mushroom stool), common.py, export_assets.py [characters|turret|environment],
                           render_previews.py, render_menu.py (menu logo + posed cast -> assets/ui/menu/)
 tools/textures/, tools/audio/   Face decals, splatter, card art (cards.py), wood (wood.py), turret sounds (numpy)
