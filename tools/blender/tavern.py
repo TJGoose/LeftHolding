@@ -353,32 +353,40 @@ def piece_bounds(objects):
             Vector((max(p.x for p in points), max(p.y for p in points))))
 
 
-# The two posts under the stair landing (game x, z): the developer asked for them to go, which frees the
-# space under the landing. They're faces inside the stair mesh; every face wholly inside a post's box is cut.
+# Bits of the room cut out at the developer's request: every face wholly inside one of these game-space boxes
+# (object, x range, z range, height range) is deleted.
+#  - The two posts under the stair landing (which frees the space under it), their floor plinths, and the two
+#    diagonal braces that ran from the landing beam down to them (left hanging once the posts went).
+#  - The bar canopy's two turned supports, which stopped in mid-air behind the counter.
 STAIRS = "Stair · straight flight and rectangular landing"
-POSTS = ((-3.215, -1.165), (-3.215, -3.625))
-POST_HALF = 0.11                                   # half the post's width, plus a little
-POST_TOP = 2.27
+CANOPY = "Back bar · dark timber canopy and turned supports"
+CUTS = []
+for post_z in (-1.165, -3.625):
+    CUTS += [(STAIRS, (-3.325, -3.105), (post_z - 0.11, post_z + 0.11), (-0.01, 2.27)),     # post
+             (STAIRS, (-3.38, -3.06), (post_z - 0.16, post_z + 0.16), (-0.01, 0.25))]       # plinth
+CUTS += [(STAIRS, (-3.285, -3.145), (-3.67, -3.13), (1.74, 2.325)),                           # braces
+         (STAIRS, (-3.285, -3.145), (-1.67, -1.13), (1.74, 2.325)),
+         (CANOPY, (2.05, 2.45), (-5.1, -4.55), (0.9, 2.245)),                                   # supports
+         (CANOPY, (4.85, 5.3), (-5.1, -4.55), (0.9, 2.245))]
 
 
-def remove_stair_posts():
+def cut_room():
     import bmesh
-    o = bpy.data.objects[STAIRS]
-    world = o.matrix_world
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    doomed = []
-    for face in bm.faces:
-        points = [world @ v.co for v in face.verts]
-        for x, z in POSTS:
-            if all(abs(p.x - x) <= POST_HALF and abs(-p.y - z) <= POST_HALF and p.z <= POST_TOP for p in points):
-                doomed.append(face)
-                break
-    bmesh.ops.delete(bm, geom=doomed, context="FACES")
-    bm.to_mesh(o.data)
-    bm.free()
-    o.data.update()
-    print(f"REMOVED the stair posts ({len(doomed)} faces)")
+    for name in dict.fromkeys(c[0] for c in CUTS):
+        o = bpy.data.objects[name]
+        world = o.matrix_world
+        boxes = [c[1:] for c in CUTS if c[0] == name]
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        doomed = [face for face in bm.faces
+                  if any(all(xs[0] <= p.x <= xs[1] and zs[0] <= -p.y <= zs[1] and ys[0] <= p.z <= ys[1]
+                             for p in (world @ v.co for v in face.verts))
+                         for xs, zs, ys in boxes)]
+        bmesh.ops.delete(bm, geom=doomed, context="FACES")
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+        print(f"CUT {len(doomed)} faces from {name}")
 
 
 def move_props():
@@ -446,7 +454,7 @@ def build():
     root = place_room(centre, table)
     group_overhead(root)
     bpy.context.view_layer.update()
-    remove_stair_posts()
+    cut_room()
     move_props()
     furniture = add_furniture(table)
     return root, table, lights, env, mount, furniture
